@@ -1,47 +1,44 @@
 # HR DASHBOARD - Runtime Dependency Mapping
 
-Status: verified from the active local source on 4 Sep 2026.
+Status: diverifikasi terhadap kode `ACTIVE-v2/` pada **23 Nov 2026** (menggantikan peta 4 Sep 2026 yang memetakan `ACTIVE/`). Pemetaan fungsi per baris dan kontrak input/output lengkap ada di `ns_record_architecture.md` bagian 2A dan 2B; dokumen ini hanya memuat kontrak runtime yang harus dijaga.
 
-This is an operational map, not a copy of every static graph node. It names
-the contracts that a maintainer must preserve. The machine-readable graph is
-graphify-out/graph.json; it contains no workbook values and must not be used
-as a substitute for the live spreadsheet.
+Peta ini operasional, bukan salinan seluruh graf statis. Indeks mesin (`graphify-out/`, GitNexus) masih memetakan `ACTIVE/` (arsip), BUKAN `ACTIVE-v2/`: jangan memakainya untuk impact analysis modul v2; baca kode langsung dan jalankan `node tools/verify-v2.cjs`.
 
-## 1. Evidence and graph layers
+## 1. Bukti dan lapisan graf
 
-| Layer | Current evidence | Scope |
+| Lapisan | Bukti saat ini | Cakupan |
 |---|---|---|
-| Runtime dependency graph | GitNexus: 1,945 nodes, 4,403 edges, 77 flows, PDG enabled | ACTIVE/, mirrored active files, tools, and tracked documentation |
-| Semantic graph | Graphify: 391 nodes, 5,800 edges | Detected source, documentation, and non-PII project artefacts |
-| Neural index | 281 embeddings | Semantic lookup uses exact scan; vector extension is unavailable |
-| Human map | This document and semantic_neural_dependency_map.svg | Runtime contracts, data ownership, and safe maintenance order |
-
-The node counts are different by design: each engine has its own extractor and
-scope. A count is an index health signal, not a count of employee records.
+| Peta runtime ini | Dibangkitkan dari kode `ACTIVE-v2/` dengan skrip (daftar fungsi, pemanggil, sheet, properti); nama fungsi dan nomor baris di dokumen arsitektur dicocokkan ulang ke kode | `ns record.gs`, `ns domain.gs`, `index.html`, `TrialFrontendHr.html` |
+| Uji perilaku | `tools/verify-v2.cjs`, 58 cek pada mock GAS | auth, gerbang, 4 endpoint, cache, scheduler |
+| GitNexus / Graphify / neural | Terakhir dibangun dari `ACTIVE/` (Sep 2026); tidak memuat `ACTIVE-v2/` | arsip saja, tidak akurat untuk v2 |
 
 ## 2. Runtime node map
 
-CONFIG!A2
-  -> ShellWebApp.doGet
-  -> backend /exec
-  -> ns record.gs: doGet
-  -> index.html: boot / session / switchView
-  -> google.script.run
-  -> requireModuleAccess_
-  -> one of four data endpoints
+```
+browser (profil Chrome domain)
+  -> web app /exec atau /dev  (executeAs USER_DEPLOYING, access DOMAIN)
+  -> ns record.gs: doGet -> index.html (+ includeHtml_('TrialFrontendHr'))
+  -> index.html: boot_ -> getSessionUserInfo   (deteksi email sesi -> KARYAWAN)
+        | gagal/tak terdaftar -> renderLogin_ -> userLogin(nik, password)
+  -> switchTab -> TrialHrController.loadTab(view)
+  -> google.script.run.getNs<View>Data(nik[, periodeIso])
+  -> requireModuleAccess_  (hanya: ada email sesi Google, atau jalur scheduler)
+  -> salah satu dari 4 endpoint di ns domain.gs
   -> renderHeadcount | renderContract | renderRecruitment | renderManning
+```
 
-| Logical node | Owns | Direct dependencies | Output / consumer |
+| Node logis | Memiliki | Bergantung langsung pada | Output / konsumen |
 |---|---|---|---|
-| ShellWebApp.doGet | Permanent one-link redirect | HR DASHBOARD CONFIG!A2 | Sends browser to current backend /exec; forwards query string |
-| doGet | Backend HTML response | index.html | The active dashboard page |
-| boot, session functions, switchView | Client session and view selection | google.script.run | Calls only authorised server endpoint and chooses renderer |
-| resolveRequestUserProfile_, requireModuleAccess_ | Identity and module gate | Auth spreadsheet KARYAWAN, session Google email | Required before every data endpoint |
-| nsBuildRecords_ | Canonical NS employee records | MASTER KARYAWAN, dynamic header map, date normalisers | Shared input to all analytics and daily preparation |
-| Headcount endpoint | Demographic aggregates | Prepared headcount payload or nsBuildRecords_ | renderHeadcount |
-| Contract endpoint | Expiry/watchlist aggregates | Prepared contract payload or nsBuildRecords_ | renderContract |
-| Recruitment endpoint | Join, retention, referral, exit trends | Prepared recruitment payload or nsBuildRecords_ | renderRecruitment |
-| Manning endpoint | Plan vs historical/current actual | MANNING DISTRIBUTION, MASTER KARYAWAN, YTD resolver | renderManning, period dropdown, plan and actual tables |
+| `doGet`, `includeHtml_` (`ns record.gs`) | Respons HTML | `index.html`, `TrialFrontendHr.html` | Halaman dashboard |
+| `boot_`, `renderLogin_`, `submitLogin_`, `switchTab` (`index.html`) | Sesi klien dan pemilihan tampilan | `google.script.run` | Memanggil RPC sesi/login lalu `loadTab` |
+| `getSessionUserInfo`, `userLogin` | Identitas tampilan | `resolveIdentity_`, `getKaryawanData_`, pembatas login (cache) | Profil di sidebar |
+| `resolveIdentity_`, `requireModuleAccess_` | Gerbang endpoint (tanpa filter modul; DECISION-003) | Session Google, tab KARYAWAN (jalur scheduler/ admin) | Dipanggil di awal tiap endpoint `getNs*` |
+| `nsBuildRecords_` | Rekaman karyawan NS kanonik | `MASTER KARYAWAN`, peta header/alias, normalisasi tanggal | Masukan bersama semua analitik dan persiapan harian (5 pemanggil) |
+| Endpoint Headcount / Contract / Recruitment | Agregat demografi / kontrak / rekrutmen | Payload siap (`_NS_DASHBOARD_CACHE`) lalu cache skrip lalu `nsBuildRecords_` | `renderHeadcount` / `renderContract` / `renderRecruitment` |
+| Endpoint Manning | Rencana vs aktual | `MANNING DISTRIBUTION`, `MASTER KARYAWAN`, resolver periode YTD | `renderManning`, dropdown periode, tabel rencana/aktual |
+| Fungsi admin (`nsSelfCheck`, `nsClearAuthCache`, `nsRecordSelfTest`, `nsInstallDailyDashboardRefresh`, `nsInspectSpreadsheetLive`) | Diagnostik dan pemasangan scheduler | `nsAssertAdmin_` -> allowlist `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS` | Hanya dari GAS Editor; non-admin ditolak |
+
+Dependensi yang tidak boleh putus: `ns domain.gs` memanggil `requireModuleAccess_`, `nsAssertAdmin_`, `getKaryawanProfileByEmail_`, `getHrSpreadsheetId_` yang didefinisikan di `ns record.gs`; `TrialFrontendHr.html` membutuhkan global dari `index.html` (`currentUser`, `loaderHtml_`, `beginLoad_`, `endLoad_`, `guardLoadHandler_`, tema CSS). Berkas-berkas ini dipush sebagai satu paket.
 
 ## 3. Data ownership and joins
 
@@ -49,8 +46,7 @@ CONFIG!A2
 |---|---|---|---|
 | MASTER KARYAWAN | Employee profile, status, Join Date, Effective Exit Date, Cost Center | nsBuildRecords_ | Header aliases resolve the fields; Cost Center is the actual Manning join key |
 | MANNING DISTRIBUTION | Monthly plan by Type and Cost Center | nsBuildManningRecords_ | Type, Periode, Cost Center, Head count, Nama Cost Center |
-| KARYAWAN in the separate auth workbook | NIK, email, password, module flags | login and module gate | Header names NS Headcount, NS Contract, NS Recruitment, NS Manning |
-| CONFIG!A2 | Current backend deployment URL | Shell only | Valid /exec URL |
+| KARYAWAN in the separate auth workbook | NIK, email, password; kolom modul (tidak lagi dipakai gerbang) | `getSessionUserInfo` (kolom Email), `userLogin` (NIK, Password), `resolveIdentity_` (admin/scheduler) | Header `NIK`, `Nama`, `Password`, `Email` dicari per nama; kolom NS Headcount/Contract/Recruitment/Manning hanya informasi |
 | _NS_DASHBOARD_CACHE | Daily prepared UI payload chunks | Four endpoints | Internal and hidden; never edit manually |
 | NS HEADCOUNT MONTHLY | Visible monthly Cost Center audit trail | Daily preparation | Derived data, regenerated by the scheduler |
 
@@ -67,24 +63,28 @@ it is not inferred from the actual employee population.
 
 ## 4. Daily preparation and fallback path
 
-owner runs nsInstallDailyDashboardRefresh once
-  -> stores authorised scheduler NIK
-  -> replaces the daily trigger near 01:00 local script timezone
-  -> immediately runs nsRefreshDashboardCache_
+```
+admin (akun di NS_ADMIN_NIKS / NS_ADMIN_EMAILS) menjalankan nsInstallDailyDashboardRefresh sekali dari GAS Editor
+  -> nsAssertAdmin_ (patch P2)
+  -> menyimpan NIK scheduler di Script Property NS_DASHBOARD_REFRESH_NIK
+     (diambil dari property; bila kosong dari profil KARYAWAN milik akun deploy)
+  -> mengganti trigger harian nsRefreshDashboardCache_ sekitar 01:00 zona waktu script
+  -> langsung menjalankan nsRefreshDashboardCache_
 
-daily trigger
+trigger harian (tanpa pengguna)
   -> LockService
-  -> rebuilds Headcount, Contract, Recruitment, and every YTD Manning period
-  -> writes _NS_DASHBOARD_CACHE
-  -> rewrites NS HEADCOUNT MONTHLY
+  -> membangun ulang Headcount, Contract, Recruitment, dan tiap periode YTD Manning
+     (memanggil endpoint dengan NIK scheduler; lolos lewat jalur scheduler requireModuleAccess_)
+  -> menulis _NS_DASHBOARD_CACHE
+  -> menulis ulang NS HEADCOUNT MONTHLY
 
-browser request
-  -> endpoint validates access
-  -> reads fresh prepared payload when available
-  -> falls back safely to live calculation when preparation is absent or stale
+request browser
+  -> endpoint: requireModuleAccess_ (sesi Google)
+  -> payload siap yang segar bila ada
+  -> jatuh ke cache skrip (600 dtk), lalu hitung langsung dari MASTER KARYAWAN
+```
 
-The helper tabs are created by script. Operators must edit business inputs in
-the source tabs, not in the derived cache/audit tabs.
+`clasp push` tidak memperbarui trigger; jalankan ulang installer bila jadwal/handler berubah. Tab bantu dibuat otomatis oleh script; operator hanya mengedit tab sumber, bukan tab cache/audit.
 
 ## 5. Endpoint-to-view mapping
 
@@ -99,27 +99,18 @@ barChart, lineChart, and Manning-specific chart helpers visualise the endpoint
 payload only. They do not calculate HR measures and must never become an
 alternate source of truth.
 
-## 6. Neural and semantic use
+## 6. Alat bantu dan urutan perubahan
 
-The neural index is active with 281 embeddings. The platform does not currently
-provide LadybugDB's vector extension, so semantic requests use exact scan over
-those embeddings. This is usable for code discovery but is not a runtime
-dependency of the dashboard and does not send employee data to the index.
+Indeks mesin tidak memuat `ACTIVE-v2/` (lihat bagian 1). Untuk perubahan kode v2:
 
-For a code change:
-
-1. Run GitNexus impact analysis on the target symbol before editing.
-2. Update source and the human mapping if an ownership, endpoint, or sheet
-   contract changes.
-3. Run PowerShell sync-graphify.ps1; if its shared venv is stale, re-index with
-   the verified global GitNexus CLI.
-4. Run the harness and HTML validator.
-5. Rebuild Graphify, re-index GitNexus with PDG and embeddings, then run
-   detect-changes before commit.
+1. Cari lokasi fungsi di `ns_record_architecture.md` bagian 2A (nomor baris dibangkitkan dari kode; segarkan bila baris bergeser) dan baca hanya rentang itu.
+2. Telusuri pemanggil dengan pencarian teks langsung pada `ACTIVE-v2/` (tidak ada impact otomatis untuk v2); cek tabel 2A kolom "Dipanggil oleh".
+3. Ubah kode, lalu jalankan `node tools/verify-v2.cjs` (wajib hijau).
+4. Perbarui dokumen ini dan `ns_record_architecture.md` bila kepemilikan data, endpoint, atau kontrak sheet berubah.
+5. Deploy lewat `clasp` ke `@HEAD`, uji di browser, baru buat versi (lihat arsitektur bagian 6).
 
 ## 7. Resume point
 
-If the Manning chart is blank while the detail table has actual employees,
-start with MANNING DISTRIBUTION for the selected period. Verify that a plan
-row exists and its Cost Center matches MASTER KARYAWAN exactly. Do not change
-the chart first: it simply reflects the empty plan payload.
+Jika grafik Manning kosong sementara tabel detail berisi karyawan aktual, mulai dari `MANNING DISTRIBUTION` untuk periode terpilih: pastikan ada baris rencana dan Cost Center-nya sama persis dengan `MASTER KARYAWAN`. Jangan ubah grafik lebih dulu; ia hanya mencerminkan payload rencana yang kosong.
+
+Jika halaman menampilkan form login padahal akun Anda terdaftar: periksa kolom `Email` di KARYAWAN untuk NIK Anda terisi dan sama dengan akun Google yang aktif di Chrome; email sesi kosong atau tidak cocok membuat deteksi otomatis jatuh ke form.

@@ -23,7 +23,7 @@ Folder `ACTIVE/` **tidak disentuh sama sekali**. Ini salinan paralel.
 | `TrialFrontendHr.html` | `0. DT SUMMARY/active trial/TrialFrontendHr.html` | **VERBATIM** — self-contained (CSS + controller di dalam) |
 | `ns record.gs` | tulis baru | Jembatan: auth SSO, cache, gerbang admin, `doGet`, `includeHtml_`, RPC sesi |
 | `index.html` | tulis baru | Shell standalone: sidebar 4 modul, tema portal, loader + watchdog, bootstrap sesi |
-| `appsscript.json` | tulis baru | Manifest, `executeAs: USER_ACCESSING` |
+| `appsscript.json` | tulis baru | Manifest, `executeAs: USER_DEPLOYING` (DECISION-003) |
 
 Paritas fitur diperoleh dengan **menyalin apa adanya**. Yang ditulis baru hanya
 lapisan yang di portal disediakan oleh `WebApp.gs`, `dt qdash.gs`,
@@ -47,7 +47,7 @@ lagi penyalinan ulang rutin. Cek cepat: `grep -c "PATCH P[0-9]" "ns domain.gs"` 
 
 | Aspek | `ACTIVE/` | `ACTIVE-v2/` |
 |---|---|---|
-| Autentikasi | Login NIK/password + SSO | **SSO saja** (email Google); password & form login dihapus |
+| Autentikasi | Login NIK/password + SSO | **SSO profil Chrome sebagai login utama + form NIK/password sebagai cadangan** (DECISION-003); tanpa filter modul |
 | Identitas dari client | Ditolak untuk endpoint data | **Diabaikan total** — `requesterNik` tidak dipakai |
 | Shell | `ShellWebApp.gs` (redirect `CONFIG!A2`) | `doGet` langsung; **tanpa** `CONFIG!A2` |
 | Loader | Tidak ada | Overlay + `beginLoad_`/`endLoad_`/`guardLoadHandler_` + **watchdog 60 dtk** |
@@ -62,8 +62,8 @@ lagi penyalinan ulang rutin. Cek cepat: `grep -c "PATCH P[0-9]" "ns domain.gs"` 
 2. Buat 5 file dengan nama persis: `ns record.gs`, `ns domain.gs`, `index.html`,
    `TrialFrontendHr.html`, `appsscript.json` (Project Settings → tampilkan manifest).
 3. Tempel isi masing-masing file.
-4. `appsscript.json`: `executeAs` = `USER_ACCESSING`, `access` = `DOMAIN`.
-5. Deploy → **New deployment** → Web app → Execute as **User accessing the web app**
+4. `appsscript.json`: `executeAs` = `USER_DEPLOYING`, `access` = `DOMAIN`.
+5. Deploy → **New deployment** → Web app → Execute as **Me**
    → Who has access **Anyone within <domain>**.
 6. Atur Script Properties (bagian berikut), lalu buka URL `/exec`.
 
@@ -82,37 +82,17 @@ Bila `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS` kosong, **semua fungsi admin menolak**
 
 ---
 
-## 4. ⚠️ Keamanan — baca sebelum deploy
+## 4. Keamanan (DIPERBARUI 23 Nov 2026, DECISION-003)
 
-### 4.1 Izin modul bersifat tingkat-API, BUKAN isolasi data
+> Teks lama bagian 4.1 (USER_ACCESSING, opsi A/B/C, izin modul tingkat-API) SUDAH TIDAK BERLAKU. Model sekarang:
 
-Dengan `executeAs: USER_ACCESSING`, script berjalan dengan otoritas pengunjung.
-Karena itu pengguna **harus** punya akses baca ke dua spreadsheet:
-
-- `HR DASHBOARD` (`1qSTpi6…`)
-- spreadsheet autentikasi `KARYAWAN` (`14OTl9xY…`)
-
-**Konsekuensi yang tidak bisa diakali dengan kode:** siapa pun yang bisa membuka
-spreadsheet tersebut **bisa membaca seluruh isinya langsung**, tanpa melewati
-`requireModuleAccess_`. Contoh: user dengan izin hanya `NS Headcount` tetap bisa
-membuka spreadsheet dan melihat data kontrak/PII semua karyawan.
-
-Pilihan yang tersedia:
-
-| Opsi | Konsekuensi |
-|---|---|
-| **A. Bagikan lewat grup domain** yang anggotanya memang berhak melihat **semua** data HR | Paling praktis; isolasi data tetap tidak ada |
-| **B. Jangan pakai standalone; pakai portal** (`0. DT SUMMARY`, `USER_DEPLOYING`) | Otoritas server, spreadsheet tidak perlu dibagikan ke user — isolasi data nyata |
-| **C. Kembalikan login NIK/password** dari `ACTIVE/ns record.gs` | Identitas tanpa share spreadsheet, tapi kembali ke password plaintext |
-
-Catatan: opsi B (produksi di portal) sempat dipilih lewat `DECISION-001`, tetapi
-**dibatalkan** oleh `DECISION-002` — DT SUMMARY diparkir dan development lanjut
-di folder ini. Jadi pilihan A/C/D kembali terbuka dan **harus ditetapkan sebelum
-go-live**; lihat `DECISION-002.md` bagian "Yang harus diselesaikan sebelum deploy".
+- Manifest `executeAs: USER_DEPLOYING` + `access: DOMAIN`. Spreadsheet HR dan KARYAWAN dibaca oleh **akun deploy** (harus punya akses baca; tulis untuk tab `_NS_DASHBOARD_CACHE` dan `NS HEADCOUNT MONTHLY`). Pengguna tidak perlu akses sheet.
+- Gerbang data = **profil Google domain saja**. Tidak ada filter modul. NIK/password bukan batas keamanan: akun domain mana pun dapat memanggil endpoint `getNs*` langsung dan membaca seluruh data HR. Diterima pemilik; detail di `DECISION-003.md` dan `documentation/ns_record_architecture.md` bagian 7.
+- Login: deteksi otomatis email sesi (kolom Email KARYAWAN), cadangan form NIK/password.
 
 ### 4.2 Password di sheet KARYAWAN
 
-v2 **tidak memakai** kolom `Password` (SSO saja). Bila kolom itu masih berisi
+Sejak DECISION-003 kolom `Password` dipakai lagi oleh form login cadangan (`userLogin`), dan password plaintext di sheet tetap terbaca akun deploy. Bila kolom itu masih berisi
 kredensial, isinya ikut terbaca oleh siapa pun yang punya akses spreadsheet
 (poin 4.1). Tindakan yang disarankan: kosongkan/pindahkan kolom tersebut.
 

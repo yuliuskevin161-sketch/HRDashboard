@@ -1,134 +1,164 @@
 # Arsitektur HR DASHBOARD (NS RECORD)
 
-Aplikasi web pencatatan & pelaporan karyawan **Non Staff (NS)** PT DAM berbasis Google Apps Script. Update terakhir: **4 Sep 2026**.
+Aplikasi web pelaporan karyawan **Non Staff (NS)** PT DAM berbasis Google Apps Script. Update terakhir: **23 Nov 2026** (kode kerja: `ACTIVE-v2/`).
 
-> **NS = Non Staff** (karyawan level floor). Seluruh isi sheet `MASTER KARYAWAN` adalah Non Staff — tidak ada filter level di aplikasi ini.
+> **NS = Non Staff** (karyawan level floor). Seluruh isi tab `MASTER KARYAWAN` adalah Non Staff; tidak ada filter level di aplikasi ini.
 
-> **Web app MANDIRI, terpisah dari DAM PORTAL.** Keputusan user 16 Jul 2026. Rencana awal adalah menjadikan NS Record modul di dalam DAM PORTAL (project DT VAL SUM 26), tapi diubah menjadi project GAS standalone bernama **HR DASHBOARD (NS RECORD)** dengan login dan `index.html` sendiri.
+> **Status berkas.** Kode kerja aktif = `ACTIVE-v2/` (DECISION-002, 12 Nov 2026). `ACTIVE/` = arsip beku Sep 2026 (jangan diedit/dideploy). Salinan project yang BERJALAN di Google per 23 Nov 2026 = `LIVE-NS-RECORD-HEAD-2026-11-23/` (arsip baca-saja; berbeda dari `ACTIVE-v2/`). Model akses: `ACTIVE-v2/DECISION-003.md`. Bagian 11 (changelog) adalah riwayat; sebagian entri lama menyebut `ACTIVE/`, `ShellWebApp.gs`, dan login lama yang SUDAH TIDAK berlaku untuk `ACTIVE-v2/`.
 
 ---
 
 ## 1. Ikhtisar
 
 ```
-+---------------------------------------------------------------+
-|  HR DASHBOARD (project GAS standalone)                         |
-|  +-------------+  +------------------------------------------+ |
-|  | index.html  |  | ns record.gs                             | |
-|  | login       |  |  doGet() -> render index.html            | |
-|  | shell+4 tab |--|  userLogin / getSessionUser /            | |
-|  |             |  |  revalidateUser / keepSessionAlive       | |
-|  +-------------+  |  getNsHeadcountData(nik)                 | |
-|                   |  getNsContractData(nik)                  | |
-|                   |  getNsRecruitmentData(nik)               | |
-|                   |  getNsManningData(nik, periodeIso)       | |
-|                   +------------------+-----------------------+ |
-+--------------------------------------|-------------------------+
-                                       |
-              +------------------------+------------------------+
-              |                                                 |
-   +----------v-----------+                      +--------------v-------------+
-   | Spreadsheet "HR       |                      | Spreadsheet "DATA KARYAWAN"|
-   | DASHBOARD"            |                      | (auth terpusat)            |
-   | ID 1qSTpi6Ow...OV3shU |                      | ID 14OTl9xY...NgFby6FjY9o  |
-   | tab: MASTER KARYAWAN, |                      | tab: KARYAWAN              |
-   |  MANNING DISTRIBUTION,|                      | (dipakai bersama DAM PORTAL|
-   |  CONFIG, TRAINING     |                      |  dan EWO/aplikasi lain -   |
-   |  (kosong/rusak, lihat |                      |  banyak kolom di luar NS   |
-   |  §3.2), Design        |                      |  Record: OEE Dashboard,   |
-   |  Dashboard, MOM,      |                      |  Downtime Dashboard, TPP,  |
-   |  STSP Karyawan, LIB   |                      |  MOM, dst.)                |
-   | (=NSRECORD_SPREADSHEET|                      | (=KARYAWAN_SPREADSHEET_ID) |
-   |  _ID, Script Property |                      +----------------------------+
-   |  WAJIB diisi)         |
-   +----------------------+
+ Browser (profil Chrome domain pt-dam-id.com)
+      |  buka URL /exec atau /dev  (access: DOMAIN)
+      v
++--------------------------------------------------------------------------+
+| Project Apps Script "NS RECORD"  (executeAs USER_DEPLOYING)              |
+|  index.html (shell)            TrialFrontendHr.html (UI 4 modul)         |
+|   boot_ -> getSessionUserInfo   window.TrialHrController.loadTab(view)   |
+|   gagal -> form -> userLogin     -> google.script.run.getNs*Data(nik)    |
+|        |                                  |                              |
+|        v                                  v                              |
+|  ns record.gs (jembatan)           ns domain.gs (logika HR)              |
+|   doGet, includeHtml_              getNsHeadcountData/Contract/          |
+|   resolveIdentity_                  Recruitment/Manning                  |
+|   requireModuleAccess_ <------------ dipanggil tiap endpoint             |
+|   getSessionUserInfo, userLogin    nsRefreshDashboardCache_ (trigger)    |
+|   nsAssertAdmin_ + fungsi admin    nsInstallDailyDashboardRefresh        |
++-------------|------------------------------------|-----------------------+
+              | baca (otoritas akun deploy)        | baca + tulis cache
+              v                                    v
+ Spreadsheet "DATA KARYAWAN"            Spreadsheet "HR DASHBOARD"
+ 14OTl9xY...jFby6FjY9o                  1qSTpi6O...OV3shU
+ tab KARYAWAN (auth bersama)            MASTER KARYAWAN, MANNING DISTRIBUTION,
+                                        _NS_DASHBOARD_CACHE, NS HEADCOUNT MONTHLY
 ```
 
-Kedua ID di atas adalah **fallback hardcode** di kode (`NSRECORD_SPREADSHEET_ID` di `ns record.gs:33-35`, `KARYAWAN_SPREADSHEET_ID` di `ns record.gs:42-44`) — bisa dioverride lewat Script Properties dengan nama yang sama, tapi hardcode inilah yang dipakai selama Script Property belum diset. **Judul file spreadsheet** ("HR DASHBOARD" / "DATA KARYAWAN") murni kosmetik dan tidak memengaruhi apa pun — GAS membuka spreadsheet lewat ID (`openById`), bukan lewat judul; sheet-sheet di dalamnya juga dicari by nama tab, independen dari judul file induknya.
+ID spreadsheet adalah **fallback hardcode** di kode; dapat di-override lewat Script Property bernama `KARYAWAN_SPREADSHEET_ID` dan `NSRECORD_SPREADSHEET_ID`. Semua akses lewat `SpreadsheetApp.openById(...)`, tidak pernah `getActiveSpreadsheet()`.
 
-**File:**
+**Berkas `ACTIVE-v2/` (5 berkas di project Google; nama remote `ns record`, `ns domain`, `index`, `TrialFrontendHr`, `appsscript`):**
 
-| File | Isi |
-|---|---|
-| `ACTIVE/ShellWebApp.gs` | **Thin Redirector Shell (1-Link Permanent)**: Dipasang sekali sebagai Web App publik; membaca URL `/exec` deployment backend aktif dari sel `CONFIG!A2` di Spreadsheet HR DASHBOARD lalu melakukan instant redirect. Set title Web App ke `HR DASHBOARD`. |
-| `ACTIVE/ns record.gs` | Backend: entry point, auth, login, normalisasi (35+ kolom), 4 endpoint data + payload breakdown masa kerja (`tenureBreakdown`) dan rencana vs aktual Manning. |
-| `ACTIVE/index.html` | Frontend: halaman login + sidebar fixed (`position: fixed`) + topbar + 4 panel (Chart.js), branding **HR DASHBOARD**, multi-level drill-down filter (Masa Kerja ➔ Section ➔ Jabatan ➔ Table), dual Y-axis scaling 1-to-1, datalabel pastel amber, dan sorting header tabel Watchlist. |
+| Berkas | Baris | Isi |
+|---|---|---|
+| `ns record.gs` | 779 | Jembatan: cache baca KARYAWAN (chunk), resolusi identitas, gerbang `requireModuleAccess_`, login NIK/password, gerbang admin, diagnostik, `doGet`/`includeHtml_` |
+| `ns domain.gs` | 1672 | Logika HR (modul IIFE, hasil porting portal DT SUMMARY + 4 patch keamanan P1-P4): normalisasi 35 kolom, 4 endpoint, cache, prepared payload, scheduler harian |
+| `index.html` | 613 | Shell: sidebar 4 tab, tema, loader + watchdog 60 dtk, bootstrap sesi, form login cadangan, toast |
+| `TrialFrontendHr.html` | 2134 | UI 4 modul (verbatim portal): `window.TrialHrController`, Chart.js, filter, drill-down, briefing salin |
+| `appsscript.json` | 15 | Manifest: `USER_DEPLOYING`, `DOMAIN`, zona waktu Asia/Jakarta, 3 oauthScopes (spreadsheets, script.scriptapp, userinfo.email) |
 
----
+Library CDN di `index.html`: Chart.js 4.5.1, chartjs-plugin-datalabels 2.2.0, bootstrap-icons 1.11.2.
 
-### 1.1 Shell Redirector (Permanent 1-Link Deployment)
-Aplikasi mengadopsi arsitektur **Shell WebApp** persis seperti `0. DT SUMMARY`. Di sheet `CONFIG` (spreadsheet HR DASHBOARD), layout aktualnya (diverifikasi 7 Agu 2026):
+**Project Google terkait (dari `clasp list`, 23 Nov 2026):**
 
-| Sel | Isi |
-|---|---|
-| A1 | label `Link App` |
-| A2 | URL `/exec` deployment **backend** (`ns record.gs`) yang sedang aktif — **inilah yang dibaca `ShellWebApp.gs`** |
-| A4 | label `Link Shell` |
-| A5 | URL `/exec` deployment **ShellWebApp.gs sendiri** — ini yang dibagikan ke user sebagai link permanen. Baris ini murni catatan/referensi manual, tidak dibaca oleh kode manapun. |
-
-Alurnya:
-1. Pengguna hanya perlu menyimpan **1 URL Shell tetap** (nilai di `CONFIG!A5`, deployment `ShellWebApp.gs`).
-2. Setiap kali ada pembaruan & deployment baru untuk backend (`ACTIVE/ns record.gs`), URL `/exec` yang baru cukup di-paste ke `CONFIG!A2`.
-3. `ShellWebApp.gs` membaca `CONFIG!A2`, memvalidasi format URL, set judul browser tab ke `HR DASHBOARD`, dan otomatis mengarahkan user ke backend aktif tanpa perlu membagikan link baru ke user.
-4. Deep link / query string (`?tab=...`) otomatis diteruskan.
-
-**Jebakan operasional (ketahuan 6-7 Agu 2026, butuh sesi debug panjang):** setiap `Deploy > New deployment` (atau `Manage deployments > New version`) di GAS Editor mengambil **snapshot beku** dari kode yang tersimpan di detik itu juga. Kalau ADA edit/paste lagi ke `ns record.gs` atau `index.html` setelah sebuah deployment dibuat — walau cuma satu file yang kelewat — URL `/exec` deployment itu **tetap menyajikan kode lama** sampai deployment/version BARU dibuat lagi. Ini bukan soal cache browser atau CDN; ini perilaku GAS sendiri. Checklist tiap kali update kode:
-1. Pastikan **kedua** file (`ns record.gs` DAN `index.html`) sudah di-paste ulang & tersimpan.
-2. Baru setelah itu buat deployment/version baru.
-3. Test langsung di URL `/exec` backend (bukan lewat Shell dulu) untuk isolasi — kalau masih salah di situ, deploymentnya yang bermasalah, bukan `CONFIG!A2`/Shell.
+| Project | Script ID | Peran |
+|---|---|---|
+| NS RECORD (backend + UI) | `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_` | Deployment `@30 "NS RECORD 1.77"` (dipakai pengguna, isi lama) dan `@HEAD` (berisi `ACTIVE-v2/`, uji) |
+| HRShellWebApp | `1Gw1P9TuJ1cAzBFSCfZAkN4tiV_VN5l_6RjmIUNnoGgKWlZuyZYfDbqKD` | Redirector lama (`CONFIG!A2`); tidak dipakai `ACTIVE-v2/` |
 
 ---
 
-### 1.2 Keselarasan UI/UX & Fitur Modern HR DASHBOARD
-Untuk memberikan pengalaman analisis data HR yang intuitif dan cepat:
-1. **Branding & Branding Visual**: Menggunakan nama resmi **HR DASHBOARD** pada `<title>`, logo topbar/sidebar (`HR HR DASHBOARD`), dan launcher `ShellWebApp.gs`.
-2. **Fixed Navigation Sidebar**: Sidebar menggunakan `position: fixed` agar navigasi modul tidak ikut tergulung saat melakukan scroll pada tabel data yang panjang.
-3. **Pastel Amber Percentage Datalabel Pill**: Label persentase pada grafik menggunakan desain frosted pastel amber (`rgba(254, 243, 199, 0.95)`) dengan teks deep amber (`#92400e`) dan border tipis emas (`#fcd34d`) untuk keterbacaan maksimal tanpa kesan mencolok/hitam pekat.
-4. **1-to-1 Dual Y-Axis Pareto Scale Synchronization**: Skala Sumbu Y Kiri (Jumlah Karyawan) dan Sumbu Y Kanan (% Populasi) disinkronkan secara matematis (`leftMax = Math.ceil(maxCount * 1.28)` & `rightMax = Math.ceil((leftMax / totalPop) * 100)`) sehingga titik grafik garis persentase jatuh tepat sejajar di atas batang diagram tanpa saling bertabrakan.
-5. **Multi-Level Drill-Down & Mother-Daughter Filters**:
-   - **Sebaran Masa Kerja (`cTahunKontrak`)**: Klik batang masa kerja (mis. `0 - 1 Thn`) menampilkan breakdown Section & Jabatan serta menyaring tabel Watchlist.
-   - **Distribusi Section (`cTahunSection`)**: Klik departemen/section (mis. `Production Diapers`) menyaring grafik Jabatan dan tabel Watchlist hanya untuk section tersebut.
-   - **Distribusi Jabatan (`cTahunJabatan`)**: Klik posisi/jabatan (mis. `Packer`) menyaring tabel Watchlist khusus untuk jabatan tersebut.
-   - **Indikator Filter Komposit**: Menampilkan chip filter aktif (`Masa Kerja: 0 - 1 Thn`, `Section: Production Diapers`, `Jabatan: Packer`) dengan opsi reset individu maupun reset total.
-6. **Interactive Column Header Sorting pada Tabel Watchlist**:
-   - Seluruh 11 header tabel (`NIK`, `Nama`, `Bagian`, `Jabatan`, `Urutan Kontrak`, `Tanggal Masuk`, `Tanggal Awal Kontrak`, `Tanggal Akhir Kontrak`, `Sisa`, `Total Masa Kerja`, `Status`) mendukung pengurutan **Small to Big (Ascending)** / **Big to Small (Descending)** via klik header.
-   - Indikator panah visual `▲` (Ascending) & `▼` (Descending) beserta hover icon `⇅`.
+## 2. Workflow
+
+### 2.1 Pembukaan halaman dan login (sesi)
+
+1. Pengguna membuka URL web app dengan profil Chrome domain. Google menolak akun di luar domain sebelum kode jalan (gerbang data satu-satunya, DECISION-003).
+2. `doGet()` merender `index.html` (template) dan memuat `TrialFrontendHr.html` lewat `includeHtml_`.
+3. `boot_()` memanggil `getSessionUserInfo()`:
+   - `resolveIdentity_('')` mengambil email sesi lalu `getKaryawanProfileByEmail_` (kolom Email sheet KARYAWAN).
+   - Sukses: `currentUser` diisi, profil tampil di sidebar, `switchTab('hr_headcount')`.
+   - Email tak terdaftar / tak terbaca / error / timeout 30 dtk: `renderLogin_()` menampilkan form NIK/password.
+4. Form: `submitLogin_` memanggil `userLogin(nik, password)`: cek pembatas (5 gagal per 15 menit per NIK, cache `nsloginfail_<nik>`), cocokkan NIK dan Password di sheet KARYAWAN (password kosong ditolak), sukses mengembalikan `nik,nama,departemen,jabatan` saja.
+5. **Tidak ada filter modul.** Keempat tab terbuka untuk siapa pun yang sampai ke tahap ini. NIK/password hanya identitas tampilan, bukan batas keamanan.
+
+### 2.2 Memuat satu tab
+
+`switchTab(key)` -> `TrialHrController.loadTab(view)` -> `beginLoad_` (loader + watchdog) -> `google.script.run.getNs<X>Data(nik[, periodeIso])` -> `requireModuleAccess_` (hanya cek ada sesi Google atau pemanggil terjadwal; `nik` dari client diabaikan) -> baca payload siap (`_NS_DASHBOARD_CACHE`) -> bila tak ada: cache skrip (`CacheService`, TTL 600 dtk) -> bila tak ada: hitung dari `MASTER KARYAWAN` (`nsBuildRecords_`) -> JSON `{status, message, data}` -> `renderView` -> `renderHeadcount/Contract/Recruitment/Manning`.
+
+### 2.3 Refresh harian (scheduler ~01:00)
+
+`nsInstallDailyDashboardRefresh()` (admin, dijalankan sekali dari GAS Editor) memasang trigger harian untuk `nsRefreshDashboardCache_`. Trigger berjalan tanpa pengguna: ambil `LockService`, bersihkan cache, panggil `getNsHeadcountData/Contract/Recruitment` dan `getNsManningData` untuk tiap periode YTD dengan NIK = Script Property `NS_DASHBOARD_REFRESH_NIK` (jalur scheduler di `requireModuleAccess_`), tulis hasilnya ke `_NS_DASHBOARD_CACHE` (potongan 45000 karakter) dan ringkasan bulanan ke `NS HEADCOUNT MONTHLY`.
 
 ---
 
-## 2. Fungsi Utama (`ns record.gs`)
+## 2A. Pemetaan fungsi (dibangkitkan dari kode 23 Nov 2026)
 
-**Entry point:** `doGet()` → render `index.html`
+Pemanggil = fungsi lain di dua berkas `.gs`; `-` = hanya dipanggil dari luar (browser/trigger/editor). Nomor baris mengacu `ACTIVE-v2/`.
 
-| Fungsi | Deskripsi |
-|---|---|
-| `userLogin(nik, password)` | Autentikasi NIK+password via sheet KARYAWAN (kolom A & F). Ada throttle 5x gagal / 15 menit per NIK (`checkLoginThrottle_`) untuk menutup brute-force lewat `google.script.run` dari console browser. |
-| `getSessionUser()` | Auto-login (SSO) via email sesi Google, cocokkan ke kolom G KARYAWAN. Hanya aktif di deploy "Anyone within domain". |
-| `revalidateUser(nik)` | Validasi ulang sesi tersimpan di `sessionStorage`. Wajib lewat `resolveRequestUserProfile_` — kalau ada sesi Google, nik hasil resolusi email **menimpa** nik kiriman client. |
-| `keepSessionAlive()` | Ping ringan tiap 20 menit dari client, menjaga token OAuth GAS tetap hidup. Tidak membaca data. |
-| `requireModuleAccess_(nik, modul)` | **Guard server-side semua endpoint data.** Verifikasi email sesi Google dulu, fallback ke nik client. Sengaja dipakai menggantikan `hasModuleAccess_` polos — data di app ini adalah data pribadi karyawan. |
-| `getNsHeadcountData(nik)` | Panel Headcount & Demografi: KPI, per departemen/bagian/group/gender/ring/usia. |
-| `getNsContractData(nik)` | Panel Contract Watchlist: KPI bucket jatuh tempo, watchlist 90 hari terurut, breakdown masa kerja per section & jabatan (`buildContractTenureBreakdown_`). |
-| `getNsRecruitmentData(nik)` | Panel Rekrutmen: retensi per sumber, tren bulanan, referensi, domisili. |
-| `getNsManningData(nik, periodeIso)` | Panel Manning Distribution: periode selalu **Jan sampai bulan berjalan** (YTD terhadap `NOW()`), default bulan berjalan. Bulan berjalan dihitung sampai hari ini; bulan lampau ditutup pada akhir bulan. Plan dari `MANNING DISTRIBUTION`, aktual dari `Tanggal Masuk <= as-of` dan `Tanggal Efektif Non Aktif > as-of`. Payload harian siap-baca diprioritaskan agar UI tidak mengolah raw table saat pagi hari. |
-| `nsInstallDailyDashboardRefresh()` | **Dijalankan sekali dari dropdown Run GAS Editor setelah deploy.** Mengambil NIK dari email owner (atau Script Property `NS_DASHBOARD_REFRESH_NIK` bila perlu), membuat/mereset installable trigger harian sekitar 01.00 Asia/Jakarta, lalu langsung menjalankan refresh pertama. Hanya akun pemilik script yang diizinkan menjalankannya. |
-| `nsRefreshDashboardCache_()` | Target trigger privat: menghitung 4 panel dari raw source, menyimpan payload siap-baca ke `_NS_DASHBOARD_CACHE`, lalu menulis audit trail YTD Cost Center ke `NS HEADCOUNT MONTHLY`. |
-| `nsRecordSelfTest()` | **Dijalankan manual dari GAS Editor.** Verifikasi koneksi + struktur kolom tanpa lewat UI. Log jumlah record, kolom hilang, NIK duplikat, headcount per departemen. Tidak butuh hak modul. |
+### `ns record.gs`
 
-**Konvensi endpoint (semua 4 endpoint data):** parameter `nik` di posisi **pertama**, `return JSON.stringify(...)`, digerbangi `requireModuleAccess_`, cache `CacheService` 10 menit.
+| Fungsi | Baris | Peran, baca/tulis | Dipanggil oleh |
+|---|---|---|---|
+| `nsAuthCacheKeyPrefix_`, `nsAuthCacheMetaKey_`, `nsAuthCacheGet_LastGen_`, `nsAuthCacheSet_LastGen_` | 103-235 | Penyusun kunci cache KARYAWAN (namespace per spreadsheet, generasi) | fungsi cache lain |
+| `nsSplitByBytes_` | 116 | Memecah teks per batas byte (aman Unicode) | `nsAuthCachePut_` |
+| `nsAuthCacheGet_` / `nsAuthCachePut_` | 151 / 182 | Baca/tulis cache KARYAWAN terpotong (maks 90000 byte x 25), verifikasi generasi dan panjang | `getKaryawanData_` |
+| `nsAuthInvalidateCache_` | 236 | Hapus cache KARYAWAN | `nsClearAuthCache` |
+| `nsAuthGetProperty_` | 251 | Baca Script Property dengan fallback | pembaca ID dan admin |
+| `getKaryawanSpreadsheetId_`, `getHrSpreadsheetId_` | 259, 263 | ID spreadsheet (Property lalu fallback) | `getKaryawanData_`, diagnostik |
+| `getKaryawanData_` | 273 | Baca tab KARYAWAN (cache 120 dtk lalu sheet); melempar bila gagal baca | profil, `userLogin`, `hasModuleAccess_` |
+| `getKaryawanColIndexMap_` | 296 | Peta header -> indeks (nik, nama, departemen, jabatan, level, otorisasi, password, email) | profil, `userLogin` |
+| `getModuleAccessMapFromRow_`, `hasModuleAccess_` | 328, 415 | Izin 4 modul dari kolom KARYAWAN. **Tidak dipakai gerbang data lagi**; hanya `getSessionUserInfo` dan `nsSelfCheck` (informasi) | -, diagnostik |
+| `getSignatureFromRow_`, `nsBuildProfileFromRow_` | 348, 360 | Susun profil dari baris | profil |
+| `getKaryawanProfileByEmail_` / `...ByNik_` | 377 / 397 | Cari profil; `null` bila tak ada, melempar bila sheet tak terbaca | `resolveIdentity_`, `nsInstallDailyDashboardRefresh_` |
+| `nsAdminNikList_`, `nsAdminEmailList_`, `nsIsAdminProfile_` | 437-465 | Allowlist admin dari Property `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS` (fail closed) | gerbang admin |
+| `resolveIdentity_` | 466 | Email sesi -> profil KARYAWAN; tanpa email: hanya NIK = `NS_DASHBOARD_REFRESH_NIK` (scheduler) | `requireModuleAccess_` (jalur scheduler), admin, `getSessionUserInfo` |
+| **`requireModuleAccess_`** | 535 | **Gerbang endpoint data**: lolos bila ada email sesi Google; tanpa email hanya jalur scheduler; parameter `nik` dan modul diabaikan | 4 endpoint `getNs*` |
+| `nsCheckLoginThrottle_`, `nsRecordLoginFailure_`, `nsClearLoginThrottle_` | 578-605 | Pembatas login (cache `nsloginfail_<nik>`, 5x/900 dtk) | `userLogin` |
+| **`userLogin`** | 606 | Login NIK+password terhadap KARYAWAN (RPC publik) | browser (`submitLogin_`) |
+| `nsAssertAdmin_`, `nsIsAdmin_` | 643, 655 | Gerbang admin (melempar bila bukan admin) | fungsi admin |
+| **`getSessionUserInfo`** | 667 | Deteksi otomatis profil Chrome; kirim `nik,nama,departemen,jabatan,email,isAdmin,modules[]` (RPC publik) | browser (`boot_`) |
+| `nsSelfCheck`, `nsClearAuthCache` | 711, 755 | Diagnostik dan bersihkan cache; admin saja | editor GAS |
+| `doGet`, `includeHtml_` | 768, 777 | Sajikan `index.html`; sisipkan partial | Google / template |
 
-**Helper khusus modul Manning** (dipanggil dari `getNsManningData`, tidak dipanggil langsung dari client):
+### `ns domain.gs` (modul IIFE; wrapper global di baris 1609-1672)
 
-| Fungsi | Deskripsi |
-|---|---|
-| `nsBuildManningRecords_()` | Baca sheet `MANNING DISTRIBUTION`, parse tiap baris jadi `{type, periodeIso, periodeLabel, periodeSortKey, costCenter, namaCostCenter, headCount}`. Baris dengan `costCenter`/`periode` kosong atau tidak valid dilewati. Periode UI sendiri dibentuk oleh kalender YTD, bukan oleh periode terakhir yang tersedia di plan. |
-| `nsBuildYtdPeriodeList_(today)` | Bentuk Jan sampai bulan `today`; memastikan dropdown tetap memiliki bulan berjalan meskipun plan bulan itu belum diisi. |
-| `nsBuildManningColumnIndex_(headerRow)` / `nsFindColumn_(headerRow, aliasList)` | Cari indeks kolom sheet Manning by nama header (exact match lalu fallback tag), independen dari `nsBuildColumnIndex_` milik MASTER KARYAWAN. |
-| `nsParsePeriode_(raw)` | Normalisasi kolom `Periode` yang formatnya campur: string `"MM.YYYY"` (mis. `"04.2026"`) atau angka `M(M)YYYY` tanpa leading zero (mis. `112025` = Nov 2025, `22026` = Feb 2026). Mengembalikan `{iso, label, sortKey}` atau `null` kalau tidak bisa di-parse. |
-| `nsBuildCostCenterBagianMap_(allRecords)` | Petakan tiap `costCenter` ke `bagian` (Departemen) berdasarkan **mayoritas** karyawan aktual di Cost Center itu — sheet Manning sendiri tidak punya kolom Departemen, jadi ini bukan sumber independen. Cost Center tanpa karyawan aktual sama sekali jatuh ke `(Tidak Diketahui)`. |
+| Kelompok | Fungsi (baris) | Peran |
+|---|---|---|
+| Normalisasi | `nsTrim_` 166, `nsNormalizeTag_` 170, `nsTitleCase_` 175, `nsLookupMap_` 183, `nsNormalizeJabatan_` 191, `nsClassifyBagian_` 195, `nsNormalizeGender_` 206, `nsNormalizeJoinVia_` 213, `nsNormalizeReferensi_` 219, `nsNormalizeSimple_` 223 | Merapikan ejaan sumber (peta `NS_JABATAN_MAP`, `NS_BAGIAN_MAP`, `NS_REFERENSI_MAP`) |
+| Tanggal | `nsParseDate_` 229, `nsStartOfDay_` 283, `nsDiffDays_` 289, `nsToIsoDate_` 295, `nsCalcAge_` 299, `nsCalcTenure_` 307, `nsContractBucket_` 316 | Parsing dan hitung usia, masa kerja, bucket kontrak (30/60/90 hari) |
+| Baca sumber | `nsGetSpreadsheet_` 328, `nsGetSheet_` 335, `nsBuildColumnIndex_` 348, `nsCell_` 407, **`nsBuildRecords_` 418** | Baca `MASTER KARYAWAN` per judul kolom (alias), bentuk rekaman; dipakai 5 pemanggil |
+| Agregasi | `nsCountBy_` 529, `nsCountBySegment_` 540, `nsAgeBucket_` 565 | Hitung per dimensi dan segmen (aktif/nonAktif/all) |
+| Cache | `nsCacheKey_` 578, `nsCacheGet_` 582, `nsCachePut_` 591, `nsCacheRemove_` 600 | Cache skrip TTL 600 dtk |
+| Payload siap | `nsGetDashboardCacheSheet_` 606, `nsReadPreparedPayload_` 615, `nsResetPreparedCache_` 638, `nsWritePreparedPayloads_` 645 | Baca/tulis `_NS_DASHBOARD_CACHE` |
+| **Endpoint** | **`getNsHeadcountData` 659, `getNsContractData` 779, `getNsRecruitmentData` 935, `getNsManningData` 1207** | Masing-masing memanggil `requireModuleAccess_` lebih dulu |
+| Manning | `nsFindColumn_` 1038, `nsBuildManningColumnIndex_` 1051, `nsParsePeriode_` 1059, `nsBuildYtdPeriodeList_` 1082, `nsGetYtdPeriode_` 1100, `nsGetManningSheet_` 1106, `nsBuildManningRecords_` 1119, `nsBuildCostCenterBagianMap_` 1159, `nsBuildAktualManningPadaPeriode_` 1178 | Rencana (tab `MANNING DISTRIBUTION`) vs aktual (headcount aktif per periode) |
+| Bulanan | `nsGetOrCreateHeadcountMonthlySheet_` 1461, `nsWriteHeadcountMonthly_` 1473 | Tulis `NS HEADCOUNT MONTHLY` |
+| Scheduler | `nsInstallDailyDashboardRefresh_` 1506, `nsRefreshDashboardCache_` 1533 | Pasang trigger harian; isi ulang semua cache |
+| Global (RPC/editor) | `getNs*Data` 1609-1625, `nsRecordSelfTest` 1626 (P1, admin), `nsInstallDailyDashboardRefresh` 1635 (P2, admin), `nsRefreshDashboardCache_` 1639, `nsInspectSpreadsheetLive` 1645 (P3+P4, admin) | Pintu masuk publik |
+
+**Frontend:** `index.html` (`boot_`, `renderLogin_`, `submitLogin_`, `renderGate_`, `renderUser_`, `switchTab`, `bindNavigation_`, `beginLoad_`/`endLoad_`/`guardLoadHandler_`, `loaderHtml_`, `showToast_`); `TrialFrontendHr.html` (`TrialHrController`: `loadTab` 921, `refreshCurrentView`, `renderView`, `renderHeadcount` 1183, `renderContract` 1289, `renderRecruitment` 1679, `renderManning` 1758, grafik `makeBarChart/DonutChart/LineChart`, filter `set*`/`clear*`, `copyActionBriefing`, `copyManningBriefing`).
 
 ---
 
+## 2B. Input / output dan dependensi
+
+### Kontrak RPC (browser -> `google.script.run`)
+
+| RPC | Input | Output (JSON string) | Gerbang | Sumber data |
+|---|---|---|---|---|
+| `getSessionUserInfo()` | - | `status`, `data{nik,nama,departemen,jabatan,email,isAdmin,modules[]}` | sesi Google -> email terdaftar di KARYAWAN | KARYAWAN |
+| `userLogin(nik, password)` | NIK, password | `data{nik,nama,departemen,jabatan}`; password/tanda tangan/email TIDAK dikirim | pembatas 5x/15 mnt | KARYAWAN |
+| `getNsHeadcountData(nik)` | nik (diabaikan) | `kpi{totalAktif,totalNonAktif,total,rataUsia,rataMasaKerjaBulan}`, `aktifData/nonAktifData/allData{perDepartement,perBagian,perSection,perJabatan,perGroup,perGender,perRing,perUsia,perPendidikan,perMasaKerja,drilldown}`, `warnings{duplicateNiks,missingColumns}` | sesi Google | MASTER KARYAWAN |
+| `getNsContractData(nik)` | nik (diabaikan) | `kpi{...urgent14Hari,eval30Hari,plan60Hari,kritis30Hari,warning60Hari,watchlist90Hari,lewatJatuhTempo}`, tiga segmen `{perUrutan,perBucket,perTahunKontrak,perSection,perJabatan,tenureBreakdown,watchlist,tanpaTanggalKontrak}`, `warnings` | sesi Google | MASTER KARYAWAN |
+| `getNsRecruitmentData(nik)` | nik (diabaikan) | `kpi{total,totalAktif,totalNonAktif,jumlahSumber,jumlahReferensi}`, tiga segmen `{total,perJoinVia,perReferensi,referensiMapByJoinVia,perReasonKeluar,perRing,perKecamatan,trenMasuk}`, `warnings` | sesi Google | MASTER KARYAWAN |
+| `getNsManningData(nik, periodeIso)` | nik (diabaikan), periode `YYYY-MM-01` | `periodeList`, `selectedPeriode`, `actualAsOf`, `kpi{totalPlan,totalActual,gap,fulfillmentPercent,readinessScore,topShortages,topSurpluses,...}`, `perCostCenter`, `perDepartemen`, `perTypeCostCenter`, `trend`, `trendByType`, `warnings{...,costCenterTanpaRencana,tanpaTanggalMasuk,nonAktifTanpaTanggalKeluar}` | sesi Google | MASTER KARYAWAN + MANNING DISTRIBUTION |
+
+Format seragam: `{status:'success'|'forbidden'|'error', message, data}`. Fungsi admin (`nsSelfCheck`, `nsClearAuthCache`, `nsRecordSelfTest`, `nsInstallDailyDashboardRefresh`, `nsInspectSpreadsheetLive`) hanya dari GAS Editor dan menolak non-admin.
+
+### Dependensi runtime
+
+| Komponen | Bergantung pada | Catatan |
+|---|---|---|
+| Semua endpoint | `requireModuleAccess_` (`ns record.gs`) | `ns domain.gs` TIDAK mandiri: tanpa `ns record.gs` endpoint gagal |
+| Fungsi admin dan `nsInstallDailyDashboardRefresh_` | `nsAssertAdmin_`, `getKaryawanProfileByEmail_`, `getHrSpreadsheetId_` | dari `ns record.gs` |
+| Script Properties | `NS_ADMIN_NIKS` / `NS_ADMIN_EMAILS` (admin; kosong = semua fungsi admin menolak), `NS_DASHBOARD_REFRESH_NIK` (jalur scheduler; NIK harus terdaftar di KARYAWAN), `NSRECORD_SPREADSHEET_ID`, `KARYAWAN_SPREADSHEET_ID` (opsional) | |
+| Cache | `NS_KARYAWAN_V2:<ssId>:...` (KARYAWAN, 120 dtk), `nsloginfail_<nik>` (900 dtk), kunci `nsCacheKey_` (HR, 600 dtk) | |
+| Tab ditulis | `_NS_DASHBOARD_CACHE`, `NS HEADCOUNT MONTHLY` (dibuat otomatis) | satu-satunya penulisan ke spreadsheet HR |
+| Akun deploy | wajib punya akses baca (dan tulis untuk dua tab di atas) ke spreadsheet HR dan KARYAWAN | `USER_DEPLOYING` |
+| Eksternal | CDN Chart.js, datalabels, bootstrap-icons | tanpa CDN grafik tidak tampil |
+
+---
 ## 3. Struktur Data — tab `MASTER KARYAWAN`
 
 Header **baris 1**, data mulai **baris 2**.
@@ -220,66 +250,47 @@ Sheet diisi manual HR bertahun-tahun. Normalisasi dilakukan **saat baca saja** �
 
 ---
 
-## 5. Konsekuensi Berdiri Sendiri
-
-Lapisan auth dan endpoint terduplikasi secara independen sehingga aplikasi dapat berjalan cepat tanpa beban dependency eksternal.
-
 ---
 
-### 5.1 Peta runtime, semantic, dan neural
+## 5. Konsekuensi Berdiri Sendiri
 
-Peta arsitektur yang dapat dijadikan titik mulai operasional ada di
-[runtime_dependency_mapping.md](runtime_dependency_mapping.md). Diagram visualnya ada
-di [semantic_neural_dependency_map.svg](semantic_neural_dependency_map.svg).
+Aplikasi tidak bergantung pada fungsi `WebApp.gs`/`dt qdash.gs` portal DT SUMMARY. Lapisan yang di portal disediakan `WebApp.gs`, `dt qdash.gs`, `trial_auth_domain.gs`, dan `TrialFrontendCore.html` ditulis ulang di `ns record.gs` dan `index.html` (nama dan kontrak `requireModuleAccess_` dipertahankan agar `ns domain.gs` tetap verbatim dari portal ditambah patch P1-P4). Sumber kebenaran modul HR: `ACTIVE-v2/` (DECISION-002); portal diparkir.
 
-Artefak tersebut dibangun ulang pada 4 Sep 2026 dari source aktif, bukan dari
-nama tab UI:
-
-- Graphify: 391 node dan 5.800 edge untuk source, dokumentasi, dan artefak
-  yang terdeteksi.
-- GitNexus: 1.945 node runtime, 4.403 edge, 77 flow, PDG aktif, serta 281
-  embedding. Pencarian semantic berjalan melalui exact scan karena ekstensi
-  vector LadybugDB belum tersedia pada mesin ini.
-
-graphify-out/graph.json adalah graph mesin yang lengkap; dokumen mapping
-meringkas node yang menjadi kontrak operasional. Jangan menganggap node graph
-sebagai data HR atau menaruh data karyawan/PII ke artefak graph.
+Peta runtime lebih rinci: `documentation/runtime_dependency_mapping.md`.
 
 ---
 
 ## 6. Deployment
 
-> Deployment = **copy-paste manual via GAS Editor**. Tidak pakai `clasp`.
+> Deployment memakai `clasp` dari workspace TERPISAH di scratchpad sesi (file `.clasp.json` dengan `scriptId` di atas dan `rootDir: "."`; salin `ns record.gs` -> `ns record.js`, `ns domain.gs` -> `ns domain.js`, `index.html`, `TrialFrontendHr.html`, `appsscript.json`). Jangan taruh `.clasp.json` di folder sinkron. Login `clasp` global per akun (`~/.clasprc.json`). `clasp push` mengubah `@HEAD` saja; deployment `@30` tidak berubah sampai `clasp version` + `clasp deploy -i <deploymentId> -V <n>`.
 
-| File lokal | Langkah |
-|---|---|
-| `ACTIVE/ns record.gs` | GAS Editor → file `ns record.gs` → Select All → Paste → Save |
-| `ACTIVE/ShellWebApp.gs` | GAS Editor → file `ShellWebApp.gs` → Select All → Paste → Save |
-| `ACTIVE/index.html` | GAS Editor → file `index.html` → Select All → Paste → Save |
-
-**Wajib setelah paste:** buat deployment/version baru (`Deploy > New deployment` atau `Manage deployments > New version`) — menyimpan kode di editor **tidak otomatis** memperbarui URL `/exec` yang sudah ada (lihat jebakan operasional di §1.1). Kalau lupa, URL live akan tetap menyajikan kode versi sebelumnya walau file di editor sudah benar.
+- Terakhir dipush ke `@HEAD`: 23 Nov 2026 (login deteksi profil Chrome + form cadangan). Belum diuji di browser; belum ada versi baru; `@30` masih kode lama.
+- Rollback: push isi `LIVE-NS-RECORD-HEAD-2026-11-23/backend/` kembali.
+- Manifest: `executeAs: USER_DEPLOYING`, `access: DOMAIN`.
 
 ### 6.1 Menyalakan prepared dashboard (sekali saja)
 
-1. Pastikan akun Google pemilik script terdaftar di sheet `KARYAWAN` dan NIK-nya memiliki nilai `1` untuk keempat modul NS.
-2. Setelah `ns record.gs` ter-paste dan disimpan, pilih fungsi `nsInstallDailyDashboardRefresh` di dropdown Run GAS Editor, lalu jalankan dan setujui otorisasi. Jika email owner tidak ada di KARYAWAN, buat Script Property `NS_DASHBOARD_REFRESH_NIK` berisi NIK admin terlebih dahulu.
-3. Fungsi tersebut membuat dua tab di spreadsheet HR DASHBOARD: `NS HEADCOUNT MONTHLY` (terlihat, audit trail YTD per Cost Center) dan `_NS_DASHBOARD_CACHE` (tersembunyi, payload UI siap-baca).
-
-Google Apps Script menargetkan pukul 01.00 Asia/Jakarta, namun clock trigger dapat berjalan sekitar ±15 menit. Setelah proses pertama selesai, tiap pagi app membaca cache yang dibuat hari itu; jika cache belum ada/terlambat, endpoint aman melakukan fallback ke perhitungan live.
+Dari GAS Editor, sebagai admin (akun di `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`): jalankan `nsInstallDailyDashboardRefresh`. Pastikan `NS_DASHBOARD_REFRESH_NIK` terisi NIK yang ada di KARYAWAN. Cek halaman Triggers: handler `nsRefreshDashboardCache_`, harian ~01:00 (+/- 15 menit). `clasp push` TIDAK memperbarui trigger; jalankan ulang installer bila jadwal berubah.
 
 ---
 
-## 7. Gating Akses
+## 7. Gating Akses (DECISION-003, 23 Nov 2026)
 
-- **Client** (`applyModuleGating_` di `index.html`): sembunyikan nav item yang `otorisasiModules`-nya bukan `true` (strict equality, bukan truthy biasa). Ini **kenyamanan UI saja**, bukan lapisan keamanan.
-- **Server** (`requireModuleAccess_` di tiap endpoint, termasuk `getNsManningData`): verifikasi email sesi (prioritas) atau NIK client (fallback) → cek kolom modul di sheet `KARYAWAN`. Dipanggil ulang di **setiap** request endpoint data (bukan cuma sekali saat login) — lihat §3.1 untuk daftar kolom modul termasuk `NS Manning`.
-- Modul baru **tidak otomatis punya akses untuk siapa pun** — kolom permission-nya harus ditambahkan manual ke sheet `KARYAWAN` dan diisi `1` untuk NIK yang berhak. Tanpa ini, nav item tetap tersembunyi walau kode sudah ter-deploy sempurna (kejadian nyata untuk modul Manning, lihat changelog 7 Agu 2026).
+- **Satu-satunya gerbang data = profil Google domain** (deploy "Anyone within domain"). `requireModuleAccess_` hanya memastikan ada email sesi, atau pemanggil terjadwal.
+- **Tidak ada filter modul.** Kolom `NS Headcount/Contract/Recruitment/Manning` di KARYAWAN tidak lagi dipakai gerbang (masih dikirim `getSessionUserInfo` sebagai informasi, tidak dipakai UI).
+- **NIK/password bukan batas keamanan.** Akun domain mana pun dapat memanggil endpoint `getNs*` langsung dari konsol browser dan membaca seluruh data HR (kontrak, data pribadi), termasuk yang tidak terdaftar di KARYAWAN. NIK dari client diabaikan server.
+- **Admin:** fungsi berefek samping/diagnostik menolak kecuali akun ada di allowlist (`nsAssertAdmin_`, fail closed).
+- Mempersempit akses kelak: ubah `requireModuleAccess_` saja (mis. wajib email terdaftar di KARYAWAN atau kolom modul bernilai 1).
+- Password masih plaintext di kolom `Password` sheet KARYAWAN (dipakai bersama aplikasi lain; lihat bagian 10).
 
 ---
 
 ## 8. Testing
 
-Diuji menggunakan harness Node dan validator HTML (`node tools/harness.js` dan `node tools/check_html.js`). Fixture `tools/sheet_values.json` di-regenerasi dari `REF/EMPLOYEE DATA.xlsx` via `python tools/dump_sheet.py` (path relatif, 35 kolom A:AI). Pipeline lengkap (mirror `.gs`→`.js` + fixture + kedua test + re-index GitNexus): `powershell -File sync-graphify.ps1`. Impact analysis & verifikasi scope perubahan memakai GitNexus CLI — lihat bagian "Workflow Project" di `AGENTS.md`.
+- Gerbang wajib: `node tools/verify-v2.cjs` (58 cek: sesi dan deteksi email, tanpa filter modul, login/throttle/tanpa kebocoran password, 4 endpoint, gerbang admin, jalur scheduler, gagal-baca vs tidak-terdaftar, integritas cache). Berjalan di mock GAS tanpa jaringan.
+- `tools/harness.js` dan `tools/check_html.js` masih mengarah ke `ACTIVE/` (arsip): hijau di sana TIDAK membuktikan `ACTIVE-v2/`.
+- Belum diuji: render browser sungguhan, deployment live, perilaku `getActiveUser()` di domain (uji `@HEAD` oleh pengguna).
+- Fixture `tools/sheet_values.json` (PII, di-ignore git) dari `python tools/dump_sheet.py`.
 
 ---
 
@@ -292,14 +303,24 @@ Diuji menggunakan harness Node dan validator HTML (`node tools/harness.js` dan `
 
 ## 10. Belum Dikerjakan
 
-- **Panel Turnover & Reason Keluar** — kolom AF (`Reason Keluar`) sudah dibaca tapi belum ada panel visual khusus.
-- **Drill-down profil per orang** — klik baris tabel untuk modal detail profil karyawan.
-- **Tren "per Cost Center per bulan" di panel Manning** — saat ini `trend` cuma total rencana gabungan semua Cost Center per bulan (line chart tunggal). Belum ada breakdown per-Cost-Center per-bulan (mis. multi-line, satu garis per Cost Center) walau data mentahnya (`nsBuildManningRecords_`) sudah punya kedua dimensi sekaligus.
-- **Password plaintext di sheet KARYAWAN (kolom F)** — tidak bisa diperbaiki dari project ini sendirian: sheet auth dipakai bersama DAM PORTAL & EWO, mengubah isi kolom ke hash akan merusak login aplikasi lain. Perlu keputusan & migrasi lintas-aplikasi.
+- **Uji `@HEAD` di browser dan pembuatan versi baru** (`@30` masih kode lama).
+- **Panel Turnover & Reason Keluar** — kolom `Reason Keluar` dibaca tapi belum ada panel khusus.
+- **Drill-down profil per orang** — modal detail karyawan.
+- **Tren per Cost Center per bulan di Manning** — `trend`/`trendByType` masih agregat.
+- **Password plaintext di sheet KARYAWAN** — sheet dipakai bersama aplikasi lain; mengubah ke hash merusak login mereka. Perlu keputusan lintas aplikasi.
+- **Regresi dibanding `ACTIVE/`:** peringatan kualitas data (`warnings`) tidak ditampilkan UI; pencarian merender ulang tiap ketikan; tidak ada deep link tab awal; analisis komposisi DL/IDL/STAFF dan drilldown Contract lama tidak ada.
+- **Indeks GitNexus/Graphify** belum memuat `ACTIVE-v2/` (mirror hanya `ACTIVE/`).
 
 ---
 
 ## 11. Changelog
+
+### 23 Nov 2026 - Model akses DECISION-003, login deteksi profil Chrome, push ke @HEAD
+- Ditemukan Script ID backend `1kBpAPeF5EJAi--...` (tidak tercatat di repo); salinan live diarsipkan di `LIVE-NS-RECORD-HEAD-2026-11-23/`. Kode live (NS RECORD 1.77, monolit 1897 baris) berbeda dari `ACTIVE-v2/`.
+- `ns record.gs`: `requireModuleAccess_` tanpa filter modul (gerbang = sesi Google domain); tambah `userLogin` + pembatas login. `index.html`: `boot_` memakai `getSessionUserInfo` (deteksi profil Chrome), form NIK/password sebagai cadangan; gating sidebar per modul dihapus. `appsscript.json`: `USER_DEPLOYING`. `TrialFrontendHr.html`: fungsi mati `pillClass` dibuang (paritas portal F-34b).
+- `tools/verify-v2.cjs`: 47 -> 58 cek. Dokumen: `ACTIVE-v2/DECISION-003.md`, dokumen ini diperbarui.
+- Pelajaran: salinan kerja `ACTIVE/` ditemukan tertimpa isi `ACTIVE-v2/` (belum ter-commit); versi aslinya ada di git HEAD (`ns record.gs` identik dengan live). Jangan menyimpulkan isi "arsip" dari salinan kerja tanpa membandingkan dengan git/live.
+
 
 ### 28 Agu 2026 (sore) — Perbaikan hasil audit integritas (B1, C1, A1, B3, B5, C5, B2, D5)
 - **B1 (kritis)**: `nsParseDate_` — string tanggal angka ber-pemisah kini di-parse manual dengan konvensi Indonesia (hari-bulan-tahun) SEBELUM fallback `new Date()`. Sebelumnya `05/06/2020` terbaca 6 Mei (format US) — tanggal lahir/masuk/akhir kontrak bertipe string dengan hari <= 12 bergeser diam-diam. Rollover senyap (mis. 31 Feb) kini ditolak via verifikasi komponen. Dilindungi 6 test baru di harness.

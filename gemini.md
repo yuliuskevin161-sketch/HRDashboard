@@ -32,13 +32,13 @@ Semua kode kerja pindah ke `ACTIVE-v2/`. `ACTIVE/` (Sep 2026) **dibekukan** - ja
 | `ShellWebApp.gs` (redirector `CONFIG!A2`) | dibuang - `doGet` langsung |
 | Login NIK/password + throttle 5x/15 mnt | dihapus - SSO `Session.getActiveUser()` |
 | `tools/harness.js`, `tools/check_html.js` | tidak berubah - tetap menguji `ACTIVE/` |
-| - | `tools/verify-v2.cjs` (47 cek) menguji `ACTIVE-v2/` |
+| - | `tools/verify-v2.cjs` (58 cek) menguji `ACTIVE-v2/` |
 
 Aturan: perubahan HR baru **hanya di `ACTIVE-v2/`**; jangan menyalin file utuh dari `ACTIVE/` (auth lamanya bertentangan dengan SSO); fitur lama diporting manual lalu tambah cek di `tools/verify-v2.cjs`.
 
 - **DECISION-002 (12 Nov 2026): `ACTIVE-v2/` adalah KODE KERJA AKTIF.** Development modul HR lanjut **di sini**; **DT SUMMARY diparkir** - jangan mengembangkan modul HR di sana. `ACTIVE/` (Sep 2026) = arsip beku. Deploy `ACTIVE-v2/` **belum** dilakukan; menunggu keputusan model akses data (`ACTIVE-v2/DECISION-002.md`).
 - **`ACTIVE-v2/`** = modul HR hasil **extract balik** dari portal (paritas rilis 8 Nov 2026, terverifikasi: frontend md5 identik, 68 fungsi backend sama). Sejak DECISION-002 **boleh dikembangkan langsung** - tidak ada lagi salinan ulang dari portal. `ns domain.gs` memuat **4 patch keamanan permanen** (didaftar di header file; cek `grep -c "PATCH P[0-9]" "ns domain.gs"` -> 3) yang tidak boleh hilang.
-- **Auth `ACTIVE-v2/`**: SSO saja (login NIK/password dihapus), manifest `executeAs: USER_ACCESSING`. `Session.getActiveUser()` = user yang mengakses, bisa KOSONG bila tidak ada user aktif (mis. trigger); `getEffectiveUser()` = akun yang otoritasnya dipakai. Klaim "USER_DEPLOYING membuat semua pengunjung terbaca sebagai pemilik" TIDAK benar sebagai aturan umum. Konsekuensi USER_ACCESSING: user butuh akses baca ke 2 spreadsheet, jadi gerbang modul bersifat **tingkat-API, bukan isolasi data**. Baca `ACTIVE-v2/README-DEPLOY.md` bagian 4 sebelum deploy.
+- **Auth `ACTIVE-v2/` (DECISION-003, 23 Nov 2026)**: `executeAs: USER_DEPLOYING` + `DOMAIN`. Login utama = deteksi profil Chrome (`getSessionUserInfo`, email sesi -> kolom Email KARYAWAN), cadangan = form NIK/password (`userLogin`). Tanpa filter modul; gerbang data = profil Google domain saja. Detail: `ACTIVE-v2/DECISION-003.md`, `documentation/ns_record_architecture.md` bagian 2, 7.
 - **Fungsi admin `ACTIVE-v2/` fail-closed**: butuh Script Property `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`. Scheduler harian hanya menerima NIK di `NS_DASHBOARD_REFRESH_NIK`.
 - **Uji sebelum deploy**: `node tools/verify-v2.cjs` untuk `ACTIVE-v2/` (wajib hijau; ini satu-satunya uji yang meng-cover v2). Untuk `ACTIVE/`: `node tools/harness.js` + `node tools/check_html.js`.
 - `sync-graphify.ps1`, `tools/harness.js`, dan `tools/check_html.js` HANYA mencakup `ACTIVE/` - indeks GitNexus/Graphify belum memuat `ACTIVE-v2/`.

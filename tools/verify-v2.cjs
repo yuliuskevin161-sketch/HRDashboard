@@ -239,23 +239,44 @@ res = parse(call('getSessionUserInfo'));
 check('tanpa email & tanpa NIK scheduler -> forbidden', res.status === 'forbidden', res.message);
 check('pesan menyebut jalur scheduler', /scheduler|NS_DASHBOARD_REFRESH_NIK/i.test(res.message || ''), res.message);
 
-console.log('\n=== 2. Gerbang izin modul ===');
+console.log('\n=== 2. Tanpa filter modul (DECISION-003) ===');
+// Gerbang data = sesi Google domain saja. Izin kolom modul di KARYAWAN tidak dipakai.
 sessionEmail = 'noakses@contoh.com';
-res = parse(call('getNsHeadcountData', '888'));
-check('user tanpa izin -> forbidden', res.status === 'forbidden', res.message);
-
+check('user tanpa izin modul tetap boleh Headcount', parse(call('getNsHeadcountData', '888')).status === 'success');
+check('user tanpa izin modul tetap boleh Contract', parse(call('getNsContractData', '888')).status === 'success');
 sessionEmail = 'sebagian@contoh.com';
-check('izin sebagian: Headcount boleh', parse(call('getNsHeadcountData', '777')).status === 'success');
-check('izin sebagian: Contract ditolak', parse(call('getNsContractData', '777')).status === 'forbidden');
+check('izin sebagian: Contract juga boleh', parse(call('getNsContractData', '777')).status === 'success');
+sessionEmail = 'orangasing@contoh.com'; // akun domain yang tidak ada di KARYAWAN
+check('akun domain tak terdaftar di KARYAWAN tetap boleh (gerbang = profil Chrome)', parse(call('getNsHeadcountData', '')).status === 'success');
+sessionEmail = '';
+check('tanpa sesi Google & bukan scheduler -> forbidden', parse(call('getNsHeadcountData', '999')).status === 'forbidden');
 
-console.log('\n=== 3. Anti-spoofing NIK client ===');
-sessionEmail = 'noakses@contoh.com';
-res = parse(call('getNsHeadcountData', '999')); // mengaku NIK admin
-check('klaim NIK admin tidak menaikkan hak', res.status === 'forbidden', res.message);
-
+console.log('\n=== 3. Login NIK/password ===');
 sessionEmail = 'uji@contoh.com';
-res = parse(call('getNsHeadcountData', '888')); // NIK orang lain
-check('NIK client diabaikan, identitas dari SSO', res.status === 'success', res.message);
+Object.keys(cacheStore).forEach(k => delete cacheStore[k]);
+res = parse(call('userLogin', '999', 'rahasia'));
+check('login benar -> success', res.status === 'success', res.message);
+check('profil dikirim (nik, nama)', res.data && res.data.nik === '999' && res.data.nama === 'User Uji');
+check('password TIDAK ada di respons', !/rahasia|password/i.test(JSON.stringify(res)));
+check('tanda tangan/email TIDAK ada di respons', res.data && !('signature' in res.data) && !('email' in res.data));
+res = parse(call('userLogin', '999', 'salah'));
+check('password salah -> forbidden', res.status === 'forbidden', res.message);
+res = parse(call('userLogin', '000', 'rahasia'));
+check('NIK tak ada -> forbidden', res.status === 'forbidden', res.message);
+res = parse(call('userLogin', '999', ''));
+check('password kosong -> forbidden', res.status === 'forbidden', res.message);
+res = parse(call('userLogin', '', ''));
+check('NIK kosong -> forbidden', res.status === 'forbidden', res.message);
+Object.keys(cacheStore).forEach(k => delete cacheStore[k]);
+for (let i = 0; i < 5; i++) call('userLogin', '888', 'salah');
+res = parse(call('userLogin', '888', 'rahasia'));
+check('5x gagal -> NIK terkunci walau password benar', res.status === 'forbidden' && /terlalu banyak/i.test(res.message || ''), res.message);
+res = parse(call('userLogin', '999', 'rahasia'));
+check('NIK lain tidak ikut terkunci', res.status === 'success', res.message);
+Object.keys(cacheStore).forEach(k => delete cacheStore[k]);
+call('userLogin', '777', 'salah');
+call('userLogin', '777', 'rahasia');
+check('login sukses menghapus hitungan gagal', cacheStore['nsloginfail_777'] === undefined);
 
 console.log('\n=== 4. Endpoint HR (parity portal) ===');
 sessionEmail = 'uji@contoh.com';

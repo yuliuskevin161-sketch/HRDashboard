@@ -1286,13 +1286,6 @@
     // =========================================================================
     // 2. RENDER CONTRACT WATCHLIST
     // =========================================================================
-    function pillClass(b) {
-      if (b === 'Lewat Jatuh Tempo' || b === '0-30 Hari' || b === 'expired' || b === 'urgent') return 'p-crit';
-      if (b === '31-60 Hari' || b === 'eval') return 'p-warn';
-      if (b === '61-90 Hari' || b === 'plan' || b === 'watch') return 'p-watch';
-      return 'p-ok';
-    }
-
     function renderContract(root, d) {
       const mode = CURRENT_SEGMENT;
       const payload = mode === 'nonAktif' ? (d.nonAktifData || d) : (mode === 'all' ? (d.allData || d) : (d.aktifData || d));

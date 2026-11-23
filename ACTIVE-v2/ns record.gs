@@ -38,14 +38,14 @@
  *   TIDAK benar sebagai aturan umum. Perilaku nyata bergantung domain dan harus
  *   diuji empiris (lihat README-DEPLOY.md bagian 4-5).
  *
- * Mode yang dipakai: `executeAs: USER_ACCESSING`.
- *   Alasan: identitas per-pengguna deterministik.
- *   Biaya : script berjalan dengan otoritas pengunjung, sehingga user HARUS
- *           punya akses baca ke spreadsheet HR + autentikasi. Artinya izin
- *           modul di aplikasi ini bersifat tingkat-API, BUKAN isolasi data:
- *           yang bisa membuka spreadsheet langsung tetap bisa membaca semua.
- *           Bila isolasi data wajib, pakai arsitektur portal (USER_DEPLOYING),
- *           bukan aplikasi standalone ini. Lihat README bagian 4.
+ * Mode yang dipakai (DECISION-003, 23 Nov 2026): `executeAs: USER_DEPLOYING` +
+ *   `access: DOMAIN`.
+ *   Gerbang data = profil Google domain (Chrome) SAJA. Spreadsheet dibaca oleh
+ *   akun deploy, pengguna tidak perlu akses sheet. TIDAK ada filter modul.
+ *   Login NIK/password (userLogin, kredensial sama dengan DT SUMMARY) hanya
+ *   identitas tampilan, BUKAN batas keamanan: akun domain mana pun dapat
+ *   memanggil endpoint data langsung dari konsol browser dan membaca seluruh
+ *   data HR. Bila kelak perlu dipersempit, ubah requireModuleAccess_() saja.
  *
  * KONSEKUENSI OPERASIONAL: scheduler harian berjalan tanpa user aktif, jadi
  * jalurnya diberi pengecualian sempit - hanya menerima NIK yang tercatat di
@@ -83,6 +83,10 @@ const NS_AUTH_CACHE_PREFIX = 'NS_KARYAWAN_V2';
 const NS_AUTH_CACHE_TTL_SECONDS = 120;
 const NS_AUTH_CACHE_MAX_CHUNK_BYTES = 90000; // batas aman di bawah 100 KB/key
 const NS_AUTH_CACHE_MAX_CHUNKS = 25;
+
+// Pembatas percobaan login gagal per NIK (nilai sama dengan project live NS RECORD 1.77).
+const NS_LOGIN_THROTTLE_MAX_ATTEMPTS = 5;
+const NS_LOGIN_THROTTLE_WINDOW_SEC = 900; // 15 menit
 
 // -----------------------------------------------------------------------------
 // CACHE SHEET KARYAWAN
@@ -529,42 +533,107 @@ function resolveIdentity_(requesterNik) {
  * ns domain.gs memanggil fungsi ini di 4 endpoint (baris 642, 762, 918, 1190).
  */
 function requireModuleAccess_(requesterNik, allowedModules) {
+  // DECISION-003 (23 Nov 2026): TIDAK ADA filter modul dan TIDAK ADA verifikasi
+  // NIK/password per panggilan. Satu-satunya gerbang data = profil Google domain
+  // (deploy "Execute as Me" + "Anyone within domain"): request dari luar domain
+  // tidak pernah sampai ke fungsi ini. NIK/password hanya identitas tampilan.
+  // Parameter requesterNik dari client DIABAIKAN; allowedModules hanya label.
   const modules = Array.isArray(allowedModules)
     ? allowedModules.filter(Boolean)
     : [allowedModules].filter(Boolean);
 
-  const resolved = resolveIdentity_(requesterNik);
-  if (!resolved.ok || !resolved.profile || !resolved.profile.nik) {
+  let email = '';
+  try {
+    email = (Session.getActiveUser().getEmail() || '').toString().trim().toLowerCase();
+  } catch (e) {
+    email = '';
+  }
+  if (email) {
     return {
-      ok: false,
-      response: JSON.stringify({
-        status: resolved.code === 'spreadsheet' ? 'error' : 'forbidden',
-        message: resolved.message || 'Akses ditolak.',
-        data: null
-      })
+      ok: true,
+      profile: { nik: '', email: email },
+      module: modules[0] || '',
+      authSource: 'google-domain-session'
     };
   }
 
-  for (let i = 0; i < modules.length; i++) {
-    if (hasModuleAccess_(resolved.profile.nik, modules[i])) {
-      return {
-        ok: true,
-        profile: resolved.profile,
-        module: modules[i],
-        authSource: resolved.authSource
-      };
-    }
+  // Tanpa sesi Google: hanya pemanggil terjadwal (NS_DASHBOARD_REFRESH_NIK) yang lolos.
+  const resolved = resolveIdentity_(requesterNik);
+  if (resolved.ok && resolved.profile && resolved.profile.nik) {
+    return { ok: true, profile: resolved.profile, module: modules[0] || '', authSource: resolved.authSource };
   }
-
-  const moduleLabel = modules.length > 1 ? modules.join(' / ') : (modules[0] || 'modul ini');
   return {
     ok: false,
     response: JSON.stringify({
-      status: 'forbidden',
-      message: 'Anda tidak memiliki akses ke modul ' + moduleLabel + '. Hubungi admin jika ini seharusnya terbuka untuk Anda.',
+      status: resolved.code === 'spreadsheet' ? 'error' : 'forbidden',
+      message: resolved.message || 'Akses ditolak: sesi Google domain tidak terbaca.',
       data: null
     })
   };
+}
+
+// -----------------------------------------------------------------------------
+// LOGIN NIK/PASSWORD (kredensial sama dengan DT SUMMARY: sheet KARYAWAN)
+// -----------------------------------------------------------------------------
+function nsCheckLoginThrottle_(nik) {
+  if (!nik) return { ok: true };
+  const raw = CacheService.getScriptCache().get('nsloginfail_' + nik);
+  const count = raw ? parseInt(raw, 10) : 0;
+  if (count >= NS_LOGIN_THROTTLE_MAX_ATTEMPTS) {
+    return { ok: false, message: 'Terlalu banyak percobaan login gagal untuk NIK ini. Coba lagi dalam beberapa menit.' };
+  }
+  return { ok: true };
+}
+
+function nsRecordLoginFailure_(nik) {
+  if (!nik) return;
+  const cache = CacheService.getScriptCache();
+  const raw = cache.get('nsloginfail_' + nik);
+  const count = (raw ? parseInt(raw, 10) : 0) + 1;
+  cache.put('nsloginfail_' + nik, count.toString(), NS_LOGIN_THROTTLE_WINDOW_SEC);
+}
+
+function nsClearLoginThrottle_(nik) {
+  if (!nik) return;
+  CacheService.getScriptCache().remove('nsloginfail_' + nik);
+}
+
+/**
+ * Login NIK + password terhadap sheet KARYAWAN. Respons sama bentuk dengan
+ * getSessionUserInfo: { status, message, data:{nik,nama,departemen,jabatan} }.
+ * Password dan tanda tangan TIDAK pernah dikirim ke client.
+ */
+function userLogin(nik, password) {
+  try {
+    const nikNorm = (nik || '').toString().trim();
+    const throttle = nsCheckLoginThrottle_(nikNorm);
+    if (!throttle.ok) {
+      return JSON.stringify({ status: 'forbidden', message: throttle.message, data: null });
+    }
+
+    const data = getKaryawanData_();
+    const colMap = getKaryawanColIndexMap_(data[0]);
+    const given = (password || '').toString().trim();
+    for (let i = 1; i < data.length; i++) {
+      const rowNik = (data[i][colMap.nik] || '').toString().trim();
+      if (!rowNik || rowNik !== nikNorm) continue;
+      const expected = colMap.password !== -1 ? (data[i][colMap.password] || '').toString().trim() : '';
+      if (expected && expected === given) {
+        nsClearLoginThrottle_(nikNorm);
+        const p = nsBuildProfileFromRow_(data[0], data[i], '');
+        return JSON.stringify({
+          status: 'success',
+          message: '',
+          data: { nik: p.nik, nama: p.nama, departemen: p.departemen, jabatan: p.jabatan }
+        });
+      }
+      break;
+    }
+    nsRecordLoginFailure_(nikNorm);
+    return JSON.stringify({ status: 'forbidden', message: 'NIK atau Password salah.', data: null });
+  } catch (e) {
+    return JSON.stringify({ status: 'error', message: 'Terjadi error: ' + (e && e.message ? e.message : e), data: null });
+  }
 }
 
 /**

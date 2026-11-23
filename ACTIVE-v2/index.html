@@ -261,7 +261,6 @@
     };
 
     var ACTIVE_TAB = null;
-    var ALLOWED_MODULES = {};
 
     // -------------------------------------------------------------------------
     // Utilitas
@@ -409,29 +408,6 @@
     // -------------------------------------------------------------------------
     // NAVIGASI
     // -------------------------------------------------------------------------
-    function applyModuleGating_() {
-      var modules = (currentUser && currentUser.modules) ? currentUser.modules : [];
-      ALLOWED_MODULES = {};
-      modules.forEach(function (m) { ALLOWED_MODULES[m.name] = !!m.allowed; });
-
-      var links = document.querySelectorAll('#navList .nav-link');
-      var anyAllowed = false;
-      var firstAllowedTab = null;
-
-      Array.prototype.forEach.call(links, function (link) {
-        var moduleName = link.getAttribute('data-module');
-        var allowed = !!ALLOWED_MODULES[moduleName];
-        link.classList.toggle('disabled', !allowed);
-        link.setAttribute('aria-disabled', allowed ? 'false' : 'true');
-        if (allowed) {
-          anyAllowed = true;
-          if (!firstAllowedTab) firstAllowedTab = link.getAttribute('data-tab');
-        }
-      });
-
-      return { anyAllowed: anyAllowed, firstAllowedTab: firstAllowedTab };
-    }
-
     function switchTab(tabKey, options) {
       options = options || {};
       var cfg = NS_TABS[tabKey];
@@ -472,7 +448,7 @@
       Array.prototype.forEach.call(links, function (link) {
         link.addEventListener('click', function (event) {
           event.preventDefault();
-          if (link.classList.contains('disabled')) return;
+          if (!currentUser) return;
           switchTab(link.getAttribute('data-tab'));
         });
       });
@@ -517,57 +493,75 @@
       if (emailEl) emailEl.textContent = user.email || '';
     }
 
+    function renderLogin_(message) {
+      var area = document.getElementById('gateArea');
+      var panes = document.querySelectorAll('.tab-pane');
+      Array.prototype.forEach.call(panes, function (p) { p.classList.remove('active'); });
+      var refreshBtn = document.getElementById('btnRefresh');
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (!area) return;
+      area.innerHTML = '<div class="gate">'
+        + '<i class="bi bi-person-lock"></i>'
+        + '<h2>Login HR DASHBOARD</h2>'
+        + '<p>Gunakan NIK dan password yang sama dengan DT SUMMARY.</p>'
+        + (message ? '<p style="color:var(--danger,#c0392b);">' + shellEsc_(message) + '</p>' : '')
+        + '<form id="loginForm" autocomplete="off" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:260px;margin-left:auto;margin-right:auto;">'
+        + '<input id="loginNik" type="text" inputmode="numeric" placeholder="NIK" required style="padding:8px 10px;border:1px solid var(--border-color);border-radius:6px;">'
+        + '<input id="loginPass" type="password" placeholder="Password" required style="padding:8px 10px;border:1px solid var(--border-color);border-radius:6px;">'
+        + '<button type="submit" class="btn" id="loginBtn"><i class="bi bi-box-arrow-in-right"></i> Masuk</button>'
+        + '</form></div>';
+      var form = document.getElementById('loginForm');
+      if (form) form.addEventListener('submit', submitLogin_);
+      var nikEl = document.getElementById('loginNik');
+      if (nikEl) nikEl.focus();
+    }
+
+    function submitLogin_(event) {
+      event.preventDefault();
+      var nik = document.getElementById('loginNik').value;
+      var pass = document.getElementById('loginPass').value;
+      var btn = document.getElementById('loginBtn');
+      if (btn) btn.disabled = true;
+
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        renderLogin_('Server tidak merespons dalam 30 detik. Coba lagi.');
+      }, 30000);
+
+      google.script.run
+        .withSuccessHandler(function (raw) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          var res;
+          try { res = (typeof raw === 'string') ? JSON.parse(raw) : raw; } catch (e) { res = { status: 'error', message: 'Respons server tidak valid.' }; }
+          if (!res || res.status !== 'success' || !res.data) {
+            renderLogin_((res && res.message) || 'Login gagal.');
+            return;
+          }
+          currentUser = res.data;
+          renderUser_(res.data);
+          var area = document.getElementById('gateArea');
+          if (area) area.innerHTML = '';
+          switchTab('hr_headcount');
+        })
+        .withFailureHandler(function (err) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          renderLogin_((err && err.message) ? err.message : 'Tidak dapat menghubungi server.');
+        })
+        .userLogin(nik, pass);
+    }
+
     function boot_() {
       if (typeof google === 'undefined' || !google.script || !google.script.run) {
         renderGate_('Lingkungan Tidak Sesuai', 'Halaman ini harus dibuka dari URL deployment Google Apps Script (<code>/exec</code>), bukan dari file lokal.');
         return;
       }
-
-      // Watchdog bootstrap: bila RPC sesi tidak pernah menjawab, jangan biarkan
-      // layar menggantung di "Memuat...".
-      var bootSettled = false;
-      var bootTimer = setTimeout(function () {
-        if (bootSettled) return;
-        bootSettled = true;
-        renderGate_('Server Tidak Merespons',
-          'Permintaan sesi tidak dijawab dalam 30 detik. Periksa koneksi, lalu muat ulang.');
-      }, 30000);
-
-      google.script.run
-        .withSuccessHandler(function (raw) {
-          if (bootSettled) return;
-          bootSettled = true;
-          clearTimeout(bootTimer);
-
-          var res;
-          try { res = (typeof raw === 'string') ? JSON.parse(raw) : raw; } catch (e) { res = { status: 'error', message: 'Respons server tidak valid.' }; }
-
-          if (!res || res.status !== 'success' || !res.data) {
-            var gateTitle = (res && res.status === 'error') ? 'Gagal Membaca Data Sesi' : 'Akses Ditolak';
-            renderGate_(gateTitle, shellEsc_((res && res.message) || 'Identitas Anda tidak dapat diverifikasi.'));
-            return;
-          }
-
-          currentUser = res.data;
-          renderUser_(res.data);
-
-          var gating = applyModuleGating_();
-          if (!gating.anyAllowed) {
-            renderGate_('Belum Ada Modul Terbuka',
-              'Akun <code>' + shellEsc_(res.data.email || '-') + '</code> terdaftar, tetapi belum memiliki izin modul HR apa pun. '
-              + 'Minta admin mengisi nilai <code>1</code> pada kolom NS Headcount / NS Contract / NS Recruitment / NS Manning di sheet KARYAWAN.');
-            return;
-          }
-
-          switchTab(gating.firstAllowedTab);
-        })
-        .withFailureHandler(function (err) {
-          if (bootSettled) return;
-          bootSettled = true;
-          clearTimeout(bootTimer);
-          renderGate_('Gagal Memuat Sesi', shellEsc_((err && err.message) ? err.message : 'Tidak dapat menghubungi server.'));
-        })
-        .getSessionUserInfo();
+      renderLogin_('');
     }
 
     // Bootstrap setelah dokumen selesai di-parse, supaya include TrialFrontendHr

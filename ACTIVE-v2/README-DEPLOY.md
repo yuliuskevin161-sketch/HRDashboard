@@ -6,7 +6,8 @@ independen** (temuan HIGH/MEDIUM ditutup, sisa risiko didokumentasikan).
 
 Folder `ACTIVE/` **tidak disentuh sama sekali**. Ini salinan paralel.
 
-> **STATUS: KODE KERJA AKTIF (DECISION-002, 12 Nov 2026).**
+> **STATUS (23 Nov 2026): model akses diputuskan di `DECISION-003.md` (login NIK/password, tanpa filter modul, executeAs USER_DEPLOYING); bagian 4 di bawah SUDAH USANG. Terpush ke @HEAD project NS RECORD.**
+> **STATUS LAMA: KODE KERJA AKTIF (DECISION-002, 12 Nov 2026).**
 > Development modul HR dilanjutkan **di folder ini**; DT SUMMARY diparkir.
 > `ACTIVE/` (Sep 2026) = arsip beku. Deploy **belum** dilakukan dan menunggu
 > keputusan model akses data (lihat Bagian 4.1 dan `DECISION-002.md`).

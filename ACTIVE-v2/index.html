@@ -503,7 +503,7 @@
       area.innerHTML = '<div class="gate">'
         + '<i class="bi bi-person-lock"></i>'
         + '<h2>Login HR DASHBOARD</h2>'
-        + '<p>Gunakan NIK dan password yang sama dengan DT SUMMARY.</p>'
+        + '<p>Login otomatis lewat akun Google tidak tersedia. Gunakan NIK dan password yang sama dengan DT SUMMARY.</p>'
         + (message ? '<p style="color:var(--danger,#c0392b);">' + shellEsc_(message) + '</p>' : '')
         + '<form id="loginForm" autocomplete="off" style="margin-top:14px;display:flex;flex-direction:column;gap:10px;max-width:260px;margin-left:auto;margin-right:auto;">'
         + '<input id="loginNik" type="text" inputmode="numeric" placeholder="NIK" required style="padding:8px 10px;border:1px solid var(--border-color);border-radius:6px;">'
@@ -561,7 +561,40 @@
         renderGate_('Lingkungan Tidak Sesuai', 'Halaman ini harus dibuka dari URL deployment Google Apps Script (<code>/exec</code>), bukan dari file lokal.');
         return;
       }
-      renderLogin_('');
+      // Deteksi otomatis lewat profil Chrome (email sesi Google -> kolom Email sheet
+      // KARYAWAN), sama dengan getSessionUser di DT SUMMARY. Bila email tidak
+      // terdaftar / tidak terbaca, jatuh ke form NIK/password.
+      var bootSettled = false;
+      var bootTimer = setTimeout(function () {
+        if (bootSettled) return;
+        bootSettled = true;
+        renderLogin_('Deteksi akun Google tidak dijawab dalam 30 detik. Silakan login dengan NIK.');
+      }, 30000);
+
+      google.script.run
+        .withSuccessHandler(function (raw) {
+          if (bootSettled) return;
+          bootSettled = true;
+          clearTimeout(bootTimer);
+          var res;
+          try { res = (typeof raw === 'string') ? JSON.parse(raw) : raw; } catch (e) { res = null; }
+          if (res && res.status === 'success' && res.data) {
+            currentUser = res.data;
+            renderUser_(res.data);
+            var area = document.getElementById('gateArea');
+            if (area) area.innerHTML = '';
+            switchTab('hr_headcount');
+            return;
+          }
+          renderLogin_('Akun Google Anda belum terdeteksi di data karyawan. Silakan login dengan NIK dan password.');
+        })
+        .withFailureHandler(function () {
+          if (bootSettled) return;
+          bootSettled = true;
+          clearTimeout(bootTimer);
+          renderLogin_('Deteksi akun Google gagal. Silakan login dengan NIK dan password.');
+        })
+        .getSessionUserInfo();
     }
 
     // Bootstrap setelah dokumen selesai di-parse, supaya include TrialFrontendHr

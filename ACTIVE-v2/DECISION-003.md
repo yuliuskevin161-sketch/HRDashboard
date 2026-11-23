@@ -5,7 +5,7 @@
 
 ## Keputusan
 1. Deploy **Execute as Me** (`USER_DEPLOYING`) + **Anyone within domain**. Spreadsheet dibaca akun deploy; pengguna tidak perlu akses sheet.
-2. Login memakai **NIK + password dari sheet KARYAWAN** (sama dengan DT SUMMARY): `userLogin()` di `ns record.gs`, dengan pembatas 5 gagal / 15 menit per NIK.
+2. Login utama = **deteksi otomatis profil Chrome** (email sesi Google -> kolom Email sheet KARYAWAN, seperti DT SUMMARY, `getSessionUserInfo`). Cadangan bila email tak terdaftar: form **NIK + password** sheet KARYAWAN (`userLogin()`, pembatas 5 gagal / 15 menit per NIK).
 3. **Tidak ada filter modul.** `requireModuleAccess_()` hanya memastikan ada sesi Google domain (atau pemanggil terjadwal `NS_DASHBOARD_REFRESH_NIK`). NIK dari client diabaikan.
 4. Gerbang data = **profil Google/Chrome domain saja**.
 

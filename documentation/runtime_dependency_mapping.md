@@ -1,16 +1,16 @@
 # HR DASHBOARD - Runtime Dependency Mapping
 
-Status: diverifikasi terhadap kode `ACTIVE-v2/` pada **23 Nov 2026** (menggantikan peta 4 Sep 2026 yang memetakan `ACTIVE/`). Pemetaan fungsi per baris dan kontrak input/output lengkap ada di `ns_record_architecture.md` bagian 2A dan 2B; dokumen ini hanya memuat kontrak runtime yang harus dijaga.
+Status: diverifikasi terhadap kode `ACTIVE/` (eks-`ACTIVE-v2/`, dikonsolidasikan 7 Des 2026; peta fungsi & kontrak diperiksa 23 Nov 2026, menggantikan peta 4 Sep 2026). Pemetaan fungsi per baris dan kontrak input/output lengkap ada di `ns_record_architecture.md` bagian 2A dan 2B; dokumen ini hanya memuat kontrak runtime yang harus dijaga.
 
-Peta ini operasional, bukan salinan seluruh graf statis. Indeks mesin (`graphify-out/`, GitNexus) masih memetakan `ACTIVE/` (arsip), BUKAN `ACTIVE-v2/`: jangan memakainya untuk impact analysis modul v2; baca kode langsung dan jalankan `node tools/verify-v2.cjs`.
+Peta ini operasional, bukan salinan seluruh graf statis. Indeks mesin (`graphify-out/`, GitNexus) masih berbasis arsip monolit Sep 2026: jangan memakainya untuk impact analysis modul aktif; baca kode `ACTIVE/` langsung dan jalankan `node tools/verify-v2.cjs`.
 
 ## 1. Bukti dan lapisan graf
 
 | Lapisan | Bukti saat ini | Cakupan |
 |---|---|---|
-| Peta runtime ini | Dibangkitkan dari kode `ACTIVE-v2/` dengan skrip (daftar fungsi, pemanggil, sheet, properti); nama fungsi dan nomor baris di dokumen arsitektur dicocokkan ulang ke kode | `ns record.gs`, `ns domain.gs`, `index.html`, `TrialFrontendHr.html` |
+| Peta runtime ini | Dibangkitkan dari kode aktif (eks-`ACTIVE-v2/`, kini di `ACTIVE/`) dengan skrip (daftar fungsi, pemanggil, sheet, properti); nama fungsi dan nomor baris di dokumen arsitektur dicocokkan ulang ke kode | `ns record.gs`, `ns domain.gs`, `index.html`, `TrialFrontendHr.html` |
 | Uji perilaku | `tools/verify-v2.cjs`, 58 cek pada mock GAS | auth, gerbang, 4 endpoint, cache, scheduler |
-| GitNexus / Graphify / neural | Terakhir dibangun dari `ACTIVE/` (Sep 2026); tidak memuat `ACTIVE-v2/` | arsip saja, tidak akurat untuk v2 |
+| GitNexus / Graphify / neural | Terakhir dibangun dari arsip Sep 2026; belum diperbarui ke struktur `ACTIVE/` saat ini | arsip saja, tidak akurat untuk kode aktif |
 
 ## 2. Runtime node map
 
@@ -101,10 +101,10 @@ alternate source of truth.
 
 ## 6. Alat bantu dan urutan perubahan
 
-Indeks mesin tidak memuat `ACTIVE-v2/` (lihat bagian 1). Untuk perubahan kode v2:
+Indeks mesin tidak memuat struktur `ACTIVE/` saat ini (lihat bagian 1). Untuk perubahan kode `ACTIVE/`:
 
 1. Cari lokasi fungsi di `ns_record_architecture.md` bagian 2A (nomor baris dibangkitkan dari kode; segarkan bila baris bergeser) dan baca hanya rentang itu.
-2. Telusuri pemanggil dengan pencarian teks langsung pada `ACTIVE-v2/` (tidak ada impact otomatis untuk v2); cek tabel 2A kolom "Dipanggil oleh".
+2. Telusuri pemanggil dengan pencarian teks langsung pada `ACTIVE/` (tidak ada impact otomatis yang akurat untuk `ns domain.gs`); cek tabel 2A kolom "Dipanggil oleh".
 3. Ubah kode, lalu jalankan `node tools/verify-v2.cjs` (wajib hijau).
 4. Perbarui dokumen ini dan `ns_record_architecture.md` bila kepemilikan data, endpoint, atau kontrak sheet berubah.
 5. Deploy lewat `clasp` ke `@HEAD`, uji di browser, baru buat versi (lihat arsitektur bagian 6).

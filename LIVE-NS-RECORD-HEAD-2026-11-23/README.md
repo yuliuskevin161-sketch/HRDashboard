@@ -1,6 +1,6 @@
 # Salinan project HR DASHBOARD yang BERJALAN di Google (ditarik 23 Nov 2026, clasp pull, HEAD)
 
-Arsip baca-saja, bukan kode kerja. Kode kerja = ../ACTIVE-v2/.
+Arsip baca-saja, bukan kode kerja. Kode kerja = ../ACTIVE/ (dikonsolidasikan dari ACTIVE-v2/ pada 7 Des 2026).
 
 | Project Apps Script | Script ID | Deployment |
 |---|---|---|

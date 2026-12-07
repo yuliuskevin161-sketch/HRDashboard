@@ -1,5 +1,5 @@
 /* =============================================================================
- * verify-v2.cjs — Uji ACTIVE-v2 (ns record.gs + ns domain.gs) di Node dengan
+ * verify-v2.cjs — Uji ACTIVE (ns record.gs + ns domain.gs) di Node dengan
  * lingkungan Google Apps Script ditiru. Read-only terhadap file sumber.
  *
  * Jalankan dari root project:
@@ -20,7 +20,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const V2 = path.join(ROOT, 'ACTIVE-v2');
+const V2 = path.join(ROOT, 'ACTIVE');
 const GS_AUTH = path.join(V2, 'ns record.gs');
 const GS_DOMAIN = path.join(V2, 'ns domain.gs');
 
@@ -300,6 +300,51 @@ check('getNsManningData success', mn.status === 'success', mn.message);
 if (mn.status === 'success') {
   check('  payload berupa objek', typeof mn.data === 'object' && mn.data !== null);
   console.log('        seksi: ' + Object.keys(mn.data || {}).slice(0, 10).join(', '));
+}
+
+console.log('\n=== 4b. Normalisasi data kategori (audit kecocokan REF, 7 Des 2026) ===');
+{
+  const compact = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const noDupVariants = (labels) => {
+    const seen = {}; const dups = [];
+    labels.forEach(l => { const k = compact(l); if (seen[k] && seen[k] !== l) dups.push(seen[k] + ' | ' + l); seen[k] = l; });
+    return dups;
+  };
+
+  // Angka acuan dihitung dari data mentah fixture (bukan angka tetap) agar tidak rapuh saat fixture di-refresh.
+  const rawHead = nsValues[0].map(h => String(h).trim().toUpperCase());
+  const rawRows = nsValues.slice(1).filter(r => String(r[rawHead.indexOf('NIK')]).trim() !== '');
+  const rawCol = (name) => rawRows.map(r => String(r[rawHead.indexOf(name)] === null || r[rawHead.indexOf(name)] === undefined ? '' : r[rawHead.indexOf(name)]).trim());
+  const rawAlasanTotal = rawRows.filter(r => String(r[rawHead.indexOf('ALASAN KELUAR')] || '').trim() !== '').length;
+  const expBaru = rawCol('ALASAN KELUAR').filter(v => /^MENDAPAT(KAN)? PEKERJAAN BARU$/i.test(v)).length;
+  const expBabakan = rawCol('KECAMATAN').filter(v => compact(v) === 'babakancikao').length;
+
+  const hcAll = hc.data.allData;
+  const pend = hcAll.perPendidikan.map(x => x.label);
+  check('pendidikan: tanpa varian huruf kecil/ejaan ganda', noDupVariants(pend).length === 0, noDupVariants(pend).join('; '));
+  check('pendidikan: SMK Akuntansi/Tata Niaga digabung ke SMK', !pend.some(l => /^smk\s.+/i.test(l)), pend.join(','));
+  check('pendidikan: Madrasah Aliyah digabung ke SMA', pend.indexOf('Madrasah Aliyah') === -1, pend.join(','));
+  check('pendidikan: nilai kanonik huruf besar', pend.every(l => l === l.toUpperCase() || l === '(Tidak Diketahui)'), pend.join(','));
+
+  const rcAll = rc.data.allData;
+  const alasan = rcAll.perReasonKeluar.map(x => x.label);
+  check('alasan keluar: MENDAPAT/MENDAPATKAN PEKERJAAN BARU digabung', alasan.indexOf('MENDAPAT PEKERJAAN BARU') === -1, alasan.join(','));
+  const jmlBaru = (rcAll.perReasonKeluar.find(x => x.label === 'MENDAPATKAN PEKERJAAN BARU') || {}).value;
+  check('alasan keluar: gabungan = jumlah mentah MENDAPAT(KAN)', jmlBaru === expBaru && expBaru > 0, jmlBaru + ' vs ' + expBaru);
+  check('alasan keluar: total baris beralasan tidak berubah', rcAll.perReasonKeluar.reduce((a, x) => a + x.value, 0) === rawAlasanTotal, rawAlasanTotal + '');
+
+  const kec = rcAll.perKecamatan.map(x => x.label);
+  check('kecamatan: tanpa varian spasi/tanda baca', noDupVariants(kec).length === 0, noDupVariants(kec).join('; '));
+  check('kecamatan: Babakancikao menyatu (semua varian spasi/tanda baca)', (rcAll.perKecamatan.find(x => compact(x.label) === 'babakancikao') || {}).value === expBabakan, expBabakan + '');
+  check('kecamatan: tidak ada tanda baca sisa', kec.every(l => !/[:.;,]/.test(l)), kec.join(','));
+
+  const mesinSet = {};
+  ct.data.allData.watchlist.forEach(w => { if (w.mesin) mesinSet[w.mesin] = 1; });
+  const mesin = Object.keys(mesinSet);
+  check('mesin: BHP 1 / BHP1 menyatu', noDupVariants(mesin).length === 0, noDupVariants(mesin).join('; '));
+  check('mesin: format BHPn tanpa spasi', mesin.filter(m => /^BHP/i.test(m)).every(m => /^BHP\d$/.test(m)), mesin.join(','));
+  check('mesin: "TIDAK ADA" dianggap tidak diketahui', mesin.indexOf('TIDAK ADA') === -1, mesin.join(','));
+  check('mesin: Manning mesinList tanpa varian', (mn.data.perCostCenter || []).every(cc => noDupVariants((cc.mesinList || []).map(m => m.name)).length === 0));
 }
 
 console.log('\n=== 5. doGet + includeHtml_ ===');

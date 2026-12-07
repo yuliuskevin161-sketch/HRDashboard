@@ -1,10 +1,10 @@
 # Arsitektur HR DASHBOARD (NS RECORD)
 
-Aplikasi web pelaporan karyawan **Non Staff (NS)** PT DAM berbasis Google Apps Script. Update terakhir: **23 Nov 2026** (kode kerja: `ACTIVE-v2/`).
+Aplikasi web pelaporan karyawan **Non Staff (NS)** PT DAM berbasis Google Apps Script. Update terakhir: **7 Des 2026** (kode kerja: `ACTIVE/`, hasil konsolidasi dari `ACTIVE-v2/`).
 
 > **NS = Non Staff** (karyawan level floor). Seluruh isi tab `MASTER KARYAWAN` adalah Non Staff; tidak ada filter level di aplikasi ini.
 
-> **Status berkas.** Kode kerja aktif = `ACTIVE-v2/` (DECISION-002, 12 Nov 2026). `ACTIVE/` = arsip beku Sep 2026 (jangan diedit/dideploy). Salinan project yang BERJALAN di Google per 23 Nov 2026 = `LIVE-NS-RECORD-HEAD-2026-11-23/` (arsip baca-saja; berbeda dari `ACTIVE-v2/`). Model akses: `ACTIVE-v2/DECISION-003.md`. Bagian 11 (changelog) adalah riwayat; sebagian entri lama menyebut `ACTIVE/`, `ShellWebApp.gs`, dan login lama yang SUDAH TIDAK berlaku untuk `ACTIVE-v2/`.
+> **Status berkas.** Kode kerja aktif = `ACTIVE/` (per 7 Des 2026 seluruh isi `ACTIVE-v2/` dipindahkan ke `ACTIVE/` dan folder `ACTIVE-v2/` dihapus). Arsip monolit Sep 2026 tersimpan di riwayat git (`HEAD`) dan salinan kode yang berjalan di produksi `@30` (ditarik 23 Nov 2026) = `LIVE-NS-RECORD-HEAD-2026-11-23/` (arsip baca-saja; berbeda dari `ACTIVE/` saat ini). Model akses: `ACTIVE/DECISION-003.md`. Bagian 11 (changelog) adalah riwayat; sebagian entri lama menyebut `ACTIVE-v2/`, `ShellWebApp.gs`, dan login lama.
 
 ---
 
@@ -38,7 +38,7 @@ Aplikasi web pelaporan karyawan **Non Staff (NS)** PT DAM berbasis Google Apps S
 
 ID spreadsheet adalah **fallback hardcode** di kode; dapat di-override lewat Script Property bernama `KARYAWAN_SPREADSHEET_ID` dan `NSRECORD_SPREADSHEET_ID`. Semua akses lewat `SpreadsheetApp.openById(...)`, tidak pernah `getActiveSpreadsheet()`.
 
-**Berkas `ACTIVE-v2/` (5 berkas di project Google; nama remote `ns record`, `ns domain`, `index`, `TrialFrontendHr`, `appsscript`):**
+**Berkas `ACTIVE/` (5 berkas di project Google; nama remote `ns record`, `ns domain`, `index`, `TrialFrontendHr`, `appsscript`):**
 
 | Berkas | Baris | Isi |
 |---|---|---|
@@ -54,8 +54,8 @@ Library CDN di `index.html`: Chart.js 4.5.1, chartjs-plugin-datalabels 2.2.0, bo
 
 | Project | Script ID | Peran |
 |---|---|---|
-| NS RECORD (backend + UI) | `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_` | Deployment `@30 "NS RECORD 1.77"` (dipakai pengguna, isi lama) dan `@HEAD` (berisi `ACTIVE-v2/`, uji) |
-| HRShellWebApp | `1Gw1P9TuJ1cAzBFSCfZAkN4tiV_VN5l_6RjmIUNnoGgKWlZuyZYfDbqKD` | Redirector lama (`CONFIG!A2`); tidak dipakai `ACTIVE-v2/` |
+| NS RECORD (backend + UI) | `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_` | Deployment `@30 "NS RECORD 1.77"` (dipakai pengguna, isi lama) dan `@HEAD` (berisi kode `ACTIVE/` saat ini, uji) |
+| HRShellWebApp | `1Gw1P9TuJ1cAzBFSCfZAkN4tiV_VN5l_6RjmIUNnoGgKWlZuyZYfDbqKD` | Redirector lama (`CONFIG!A2`); tidak dipakai `ACTIVE/` |
 
 ---
 
@@ -84,7 +84,7 @@ Library CDN di `index.html`: Chart.js 4.5.1, chartjs-plugin-datalabels 2.2.0, bo
 
 ## 2A. Pemetaan fungsi (dibangkitkan dari kode 23 Nov 2026)
 
-Pemanggil = fungsi lain di dua berkas `.gs`; `-` = hanya dipanggil dari luar (browser/trigger/editor). Nomor baris mengacu `ACTIVE-v2/`.
+Pemanggil = fungsi lain di dua berkas `.gs`; `-` = hanya dipanggil dari luar (browser/trigger/editor). Nomor baris mengacu `ACTIVE/`.
 
 ### `ns record.gs`
 
@@ -248,13 +248,24 @@ Header baris 1, data mulai baris 2, dicari by nama header (`NS_MANNING_COLUMN_AL
 
 Sheet diisi manual HR bertahun-tahun. Normalisasi dilakukan **saat baca saja** — sheet tidak pernah ditulis ulang.
 
+**Normalisasi kategori (7 Des 2026, audit kecocokan data REF).** Hanya merapikan ejaan/kapitalisasi/tanda baca; pengelompokan makna sengaja tidak dilakukan.
+
+| Kolom | Fungsi | Aturan |
+|---|---|---|
+| `PENDIDIKAN` | `nsNormalizePendidikan_` | huruf besar; semua jurusan `SMK ...` -> `SMK`; `Madrasah Aliyah`/`MA` -> `SMA` (asumsi setara, ubah bila HR tidak setuju) |
+| `MESIN` | `nsNormalizeMesin_` | `BHP 4` -> `BHP4`; varian `TSP (AHP)` disatukan; `TIDAK ADA` -> tidak diketahui (tidak ada mesin); huruf besar |
+| `ALASAN KELUAR` | `nsNormalizeAlasan_` | spasi rapi + huruf besar; hanya sinonim di `NS_ALASAN_MAP` yang digabung (`MENDAPAT` -> `MENDAPATKAN PEKERJAAN BARU`) |
+| `DESA`, `KELURAHAN`, `KECAMATAN`, `KOTA`, `PROVINSI` | `nsCleanPlace_` + `nsUnifyPlaceVariants_` | buang `: . , ;` di tepi; ejaan yang hanya beda spasi/tanda baca disatukan ke bentuk terbanyak (mis. `Babakan Cikao` -> `Babakancikao`) |
+
+Belum dinormalisasi (butuh keputusan bisnis): pengelompokan 23 alasan keluar ke kategori; salah ketik yang bukan beda spasi (mis. `BABAKANCIKAAO`); kolom `COST CENTER` yang berisi nama provinsi.
+
 ---
 
 ---
 
 ## 5. Konsekuensi Berdiri Sendiri
 
-Aplikasi tidak bergantung pada fungsi `WebApp.gs`/`dt qdash.gs` portal DT SUMMARY. Lapisan yang di portal disediakan `WebApp.gs`, `dt qdash.gs`, `trial_auth_domain.gs`, dan `TrialFrontendCore.html` ditulis ulang di `ns record.gs` dan `index.html` (nama dan kontrak `requireModuleAccess_` dipertahankan agar `ns domain.gs` tetap verbatim dari portal ditambah patch P1-P4). Sumber kebenaran modul HR: `ACTIVE-v2/` (DECISION-002); portal diparkir.
+Aplikasi tidak bergantung pada fungsi `WebApp.gs`/`dt qdash.gs` portal DT SUMMARY. Lapisan yang di portal disediakan `WebApp.gs`, `dt qdash.gs`, `trial_auth_domain.gs`, dan `TrialFrontendCore.html` ditulis ulang di `ns record.gs` dan `index.html` (nama dan kontrak `requireModuleAccess_` dipertahankan agar `ns domain.gs` tetap verbatim dari portal ditambah patch P1-P4). Sumber kebenaran modul HR: `ACTIVE/` (DECISION-002 + konsolidasi 7 Des 2026); portal diparkir.
 
 Peta runtime lebih rinci: `documentation/runtime_dependency_mapping.md`.
 
@@ -288,7 +299,7 @@ Dari GAS Editor, sebagai admin (akun di `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`): jala
 ## 8. Testing
 
 - Gerbang wajib: `node tools/verify-v2.cjs` (58 cek: sesi dan deteksi email, tanpa filter modul, login/throttle/tanpa kebocoran password, 4 endpoint, gerbang admin, jalur scheduler, gagal-baca vs tidak-terdaftar, integritas cache). Berjalan di mock GAS tanpa jaringan.
-- `tools/harness.js` dan `tools/check_html.js` masih mengarah ke `ACTIVE/` (arsip): hijau di sana TIDAK membuktikan `ACTIVE-v2/`.
+- `tools/harness.js` dan `tools/check_html.js` adalah suite lama untuk arsip monolit Sep 2026 (3 file) — tidak sesuai dengan `ACTIVE/` saat ini.
 - Belum diuji: render browser sungguhan, deployment live, perilaku `getActiveUser()` di domain (uji `@HEAD` oleh pengguna).
 - Fixture `tools/sheet_values.json` (PII, di-ignore git) dari `python tools/dump_sheet.py`.
 
@@ -308,12 +319,17 @@ Dari GAS Editor, sebagai admin (akun di `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`): jala
 - **Drill-down profil per orang** — modal detail karyawan.
 - **Tren per Cost Center per bulan di Manning** — `trend`/`trendByType` masih agregat.
 - **Password plaintext di sheet KARYAWAN** — sheet dipakai bersama aplikasi lain; mengubah ke hash merusak login mereka. Perlu keputusan lintas aplikasi.
-- **Regresi dibanding `ACTIVE/`:** peringatan kualitas data (`warnings`) tidak ditampilkan UI; pencarian merender ulang tiap ketikan; tidak ada deep link tab awal; analisis komposisi DL/IDL/STAFF dan drilldown Contract lama tidak ada.
-- **Indeks GitNexus/Graphify** belum memuat `ACTIVE-v2/` (mirror hanya `ACTIVE/`).
+- **Regresi dibanding arsip monolit Sep 2026:** peringatan kualitas data (`warnings`) tidak ditampilkan UI; pencarian merender ulang tiap ketikan; tidak ada deep link tab awal; analisis komposisi DL/IDL/STAFF dan drilldown Contract lama tidak ada.
+- **Indeks GitNexus/Graphify** masih berbasis arsip lama (belum diindeks ulang terhadap struktur 5 file `ACTIVE/`).
 
 ---
 
 ## 11. Changelog
+
+### 7 Des 2026 - Konsolidasi ACTIVE-v2/ -> ACTIVE/
+- Memindahkan seluruh isi `ACTIVE-v2/` menimpa `ACTIVE/`, menghapus `ACTIVE/ShellWebApp.gs` dan folder `ACTIVE-v2/` agar hanya ada satu folder kerja aktif (`ACTIVE/`).
+- Verifikasi lokal terhadap remote `@HEAD`: seluruh 5 berkas kode di `ACTIVE/` identik byte-for-byte dengan `@HEAD`; `tools/verify-v2.cjs` diperbarui mengarah ke `ACTIVE/` (58/58 pass).
+- Catatan arsip: kode monolit Sep 2026 tetap tersimpan di riwayat git (`HEAD`) dan `LIVE-NS-RECORD-HEAD-2026-11-23/backend/`.
 
 ### 23 Nov 2026 - Model akses DECISION-003, login deteksi profil Chrome, push ke @HEAD
 - Ditemukan Script ID backend `1kBpAPeF5EJAi--...` (tidak tercatat di repo); salinan live diarsipkan di `LIVE-NS-RECORD-HEAD-2026-11-23/`. Kode live (NS RECORD 1.77, monolit 1897 baris) berbeda dari `ACTIVE-v2/`.

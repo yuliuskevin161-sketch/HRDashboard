@@ -1,7 +1,7 @@
 # Porting Balik ke DT SUMMARY (bila dibutuhkan)
 
 **Status:** belum pernah dilakukan. Arah kerja sekarang **satu arah**:
-`0. HR DASHBAORD/ACTIVE-v2/` → portal. Portal diparkir sejak 8 Nov 2026.
+`0. HR DASHBAORD/ACTIVE/` → portal. Portal diparkir sejak 8 Nov 2026.
 
 Dokumen ini hanya prosedur cadangan. Jangan dijalankan tanpa alasan.
 
@@ -20,7 +20,7 @@ kode 8 Nov 2026 dan paritasnya sudah dilepas sejak DECISION-002.
 
 ## Pemetaan arah balik
 
-| Di sini (`ACTIVE-v2/`) | Tujuan (`0. DT SUMMARY/active trial/`) | Cara |
+| Di sini (`ACTIVE/`) | Tujuan (`0. DT SUMMARY/active trial/`) | Cara |
 |---|---|---|
 | `TrialFrontendHr.html` | `TrialFrontendHr.html` | salin utuh (strukturnya memang milik portal) |
 | `ns domain.gs` | `trial_hr_domain.gs` | salin utuh **termasuk blok patch P1–P4** |
@@ -39,10 +39,10 @@ git pull
 git checkout -b feat/hr-<nama-perubahan>
 
 # 1. frontend (aman, strukturnya sama)
-cp "../0. HR DASHBAORD/ACTIVE-v2/TrialFrontendHr.html" "active trial/TrialFrontendHr.html"
+cp "../0. HR DASHBAORD/ACTIVE/TrialFrontendHr.html" "active trial/TrialFrontendHr.html"
 
 # 2. backend domain (bawa patch keamanan)
-cp "../0. HR DASHBAORD/ACTIVE-v2/ns domain.gs" "active trial/trial_hr_domain.gs"
+cp "../0. HR DASHBAORD/ACTIVE/ns domain.gs" "active trial/trial_hr_domain.gs"
 ```
 
 3. **Cek dependensi yang hanya ada di HR DASHBOARD** sebelum `clasp push`:
@@ -91,4 +91,4 @@ npx clasp push           # rootDir = "active trial"
 - Cache izin di sini 120 detik (`NS_AUTH_CACHE_TTL_SECONDS`). Kalau portal masih
   memakai 600 detik, samakan atau dokumentasikan bedanya.
 - Setelah porting, **jangan** salin hasilnya kembali ke sini. Tetapkan satu
-  sumber kebenaran: `ACTIVE-v2/` (lihat `DECISION-002.md`).
+  sumber kebenaran: `ACTIVE/` (lihat `DECISION-002.md`).

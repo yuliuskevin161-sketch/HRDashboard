@@ -17,3 +17,8 @@ desktop.ini
 *.log
 # Artefak nama aneh (sisa rename 4 Sep 2026)
 ()
+
+# Semua skill & konfigurasi MCP AI hidup di level global PC (bukan lokal di project ini)
+.agents/skills/
+.agents/mcp_config.json
+.claude/skills/

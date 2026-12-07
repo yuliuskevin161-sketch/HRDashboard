@@ -10,24 +10,6 @@
 //    Tab: 'MASTER KARYAWAN', 'MANNING DISTRIBUTION', 'NS HEADCOUNT MONTHLY', '_NS_DASHBOARD_CACHE'
 //  - Spreadsheet Autentikasi: Menggunakan shared auth DT SUMMARY (KARYAWAN) via requireModuleAccess_
 // =============================================================================
-//
-// =================== PATCH LOKAL (ACTIVE-v2), 12 Nov 2026 ====================
-// File ini SALINAN dari 0. DT SUMMARY/active trial/trial_hr_domain.gs.
-// Berbeda dari sumber aslinya HANYA pada 4 titik berikut (hasil code review):
-//
-//   P1. nsRecordSelfTest()            -> ditambah gerbang nsAssertAdmin_()
-//   P2. nsInstallDailyDashboardRefresh() -> gerbang diganti nsAssertAdmin_()
-//        (aslinya membandingkan activeEmail === effectiveEmail; di mode
-//        USER_ACCESSING keduanya sama dengan pengunjung sehingga gerbang itu
-//        tidak membatasi siapa pun)
-//   P3. nsInspectSpreadsheetLive()    -> ditambah gerbang nsAssertAdmin_()
-//   P4. nsInspectSpreadsheetLive()    -> pakai getHrSpreadsheetId_() (menghormati
-//        Script Property) bukan ID produksi hardcoded
-//
-// Saat menyalin ulang file ini dari portal, TERAPKAN ULANG 4 patch di atas.
-// Cek cepat: grep -c "PATCH P[0-9]" "ns domain.gs"  -> harus 3
-// =============================================================================
-
 
 const TrialHrDomain = (function () {
   const NSRECORD_SPREADSHEET_ID =
@@ -1493,12 +1475,11 @@ const TrialHrDomain = (function () {
     return rows.length;
   }
 
-  // PATCH P2: gerbang admin eksplisit (lihat daftar patch di header file).
   function nsInstallDailyDashboardRefresh() {
-    if (typeof nsAssertAdmin_ === 'function') {
-      nsAssertAdmin_('pemasangan scheduler harian');
-    } else {
-      throw new Error('nsAssertAdmin_ tidak tersedia - pastikan ns record.gs ikut ter-deploy.');
+    const activeEmail = (Session.getActiveUser().getEmail() || '').toString().trim().toLowerCase();
+    const ownerEmail = (Session.getEffectiveUser().getEmail() || '').toString().trim().toLowerCase();
+    if (!activeEmail || !ownerEmail || activeEmail !== ownerEmail) {
+      throw new Error('Setup scheduler hanya boleh dijalankan oleh akun pemilik script dari GAS Editor.');
     }
     return nsInstallDailyDashboardRefresh_();
   }
@@ -1622,13 +1603,7 @@ function getNsManningData(requesterNik, periodeIso) {
   return TrialHrDomain.getNsManningData(requesterNik, periodeIso);
 }
 
-// PATCH P1: gerbang admin (lihat daftar patch di header file).
 function nsRecordSelfTest() {
-  if (typeof nsAssertAdmin_ === 'function') {
-    nsAssertAdmin_('self test modul HR');
-  } else {
-    throw new Error('nsAssertAdmin_ tidak tersedia - pastikan ns record.gs ikut ter-deploy.');
-  }
   return TrialHrDomain.nsRecordSelfTest();
 }
 
@@ -1640,19 +1615,9 @@ function nsRefreshDashboardCache_() {
   return TrialHrDomain.nsRefreshDashboardCache_();
 }
 
-// PATCH P3 + P4: gerbang admin, dan resolusi ID spreadsheet yang menghormati
-// Script Property (lihat daftar patch di header file).
 function nsInspectSpreadsheetLive() {
-  if (typeof nsAssertAdmin_ === 'function') {
-    nsAssertAdmin_('inspeksi struktur spreadsheet HR');
-  } else {
-    throw new Error('nsAssertAdmin_ tidak tersedia - pastikan ns record.gs ikut ter-deploy.');
-  }
-
-  const nsInspectSpreadsheetId = (typeof getHrSpreadsheetId_ === 'function')
-    ? getHrSpreadsheetId_()
-    : '1qSTpi6OwUOBoORIALBCdwWehH-R0L8az4vwuaOV3shU';
-  const ss = SpreadsheetApp.openById(nsInspectSpreadsheetId);
+  assertMaintenanceCaller_('nsInspectSpreadsheetLive');
+  const ss = SpreadsheetApp.openById('1qSTpi6OwUOBoORIALBCdwWehH-R0L8az4vwuaOV3shU');
   const sheets = ss.getSheets();
   const info = sheets.map(function(s) {
     const lastRow = s.getLastRow();

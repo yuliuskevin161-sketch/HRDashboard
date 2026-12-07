@@ -1,16 +1,16 @@
-# ACTIVE-v2 — HR DASHBOARD (Non Staff Record) eks-portal
+# ACTIVE — HR DASHBOARD (Non Staff Record) eks-portal
 
 Hasil **extract balik** modul HR dari DAM PORTAL (`0. DT SUMMARY`) ke bentuk
-aplikasi standalone. Dibuat 12 Nov 2026, **direvisi setelah code review
-independen** (temuan HIGH/MEDIUM ditutup, sisa risiko didokumentasikan).
+aplikasi standalone. Dibuat 12 Nov 2026 (dulu di `ACTIVE-v2/`, lalu dikonsolidasikan
+ke `ACTIVE/` pada 7 Des 2026), **direvisi setelah code review independen**
+(temuan HIGH/MEDIUM ditutup, sisa risiko didokumentasikan).
 
-Folder `ACTIVE/` **tidak disentuh sama sekali**. Ini salinan paralel.
+Arsip monolit Sep 2026 tersimpan di riwayat git (`HEAD`) dan `LIVE-NS-RECORD-HEAD-2026-11-23/backend/`.
 
-> **STATUS (23 Nov 2026): model akses diputuskan di `DECISION-003.md` (login NIK/password, tanpa filter modul, executeAs USER_DEPLOYING); bagian 4 di bawah SUDAH USANG. Terpush ke @HEAD project NS RECORD.**
+> **STATUS (23 Nov 2026, dikonsolidasikan 7 Des 2026): model akses diputuskan di `DECISION-003.md` (deteksi profil Chrome + form NIK/password, tanpa filter modul, executeAs USER_DEPLOYING); bagian 4 di bawah SUDAH USANG. Terpush ke @HEAD project NS RECORD.**
 > **STATUS LAMA: KODE KERJA AKTIF (DECISION-002, 12 Nov 2026).**
 > Development modul HR dilanjutkan **di folder ini**; DT SUMMARY diparkir.
-> `ACTIVE/` (Sep 2026) = arsip beku. Deploy **belum** dilakukan dan menunggu
-> keputusan model akses data (lihat Bagian 4.1 dan `DECISION-002.md`).
+> Arsip Sep 2026 = riwayat git. Deploy produksi (`@30`) **belum** dibuat versi baru.
 > Alasan historis pemilihan arsitektur: `DECISION-001.md` (sudah digantikan).
 
 ---
@@ -43,9 +43,9 @@ lagi penyalinan ulang rutin. Cek cepat: `grep -c "PATCH P[0-9]" "ns domain.gs"` 
 
 ---
 
-## 2. Yang berbeda dari `ACTIVE/` (versi Sep 2026)
+## 2. Yang berbeda dari arsip Sep 2026
 
-| Aspek | `ACTIVE/` | `ACTIVE-v2/` |
+| Aspek | Arsip Sep 2026 | `ACTIVE/` saat ini (eks-`ACTIVE-v2/`) |
 |---|---|---|
 | Autentikasi | Login NIK/password + SSO | **SSO profil Chrome sebagai login utama + form NIK/password sebagai cadangan** (DECISION-003); tanpa filter modul |
 | Identitas dari client | Ditolak untuk endpoint data | **Diabaikan total** — `requesterNik` tidak dipakai |
@@ -166,9 +166,9 @@ lihat `nsSelfCheck`, bandingkan `activeEmail` vs `effectiveEmail`).
 
 ---
 
-## 7. Integritas `ACTIVE/` (tidak disentuh)
+## 7. Integritas arsip Sep 2026 (baseline historis)
 
-Baseline md5 pada 12 Nov 2026, sebelum `ACTIVE-v2/` dibuat:
+Baseline md5 pada 12 Nov 2026, sebelum `ACTIVE-v2/` dibuat (arsip monolit Sep 2026 kini tersimpan di riwayat git):
 
 ```
 42ce847a96b2e8268d337675cca0afff  ACTIVE/ns record.gs
@@ -202,7 +202,7 @@ Baseline md5 pada 12 Nov 2026, sebelum `ACTIVE-v2/` dibuat:
 - Cache payload HR memakai snapshot hari berjalan; setelah trigger harian,
   perubahan sumber belum tentu langsung terlihat di UI.
 - `sync-graphify.ps1`, `tools/harness.js`, `tools/check_html.js` masih mengarah
-  ke `ACTIVE/`; `ACTIVE-v2/` belum dimirror/diindeks.
+  ke skrip/struktur monolit Sep 2026; gunakan `node tools/verify-v2.cjs` untuk `ACTIVE/`.
 - Repo ini **punya remote GitHub** (`imannurchaedi-max/HRDASHBOARD`). Salinan lokal sempat kehilangan `.git` dan sudah disambungkan ulang 12 Nov 2026 (commit `5fbd562`). Commit tiap perubahan; `REF/` & `tools/sheet_values.json` di-ignore karena PII.
 - Nama file `ns domain.gs` memakai spasi; aman untuk upload manual, ganti jadi
   `ns_domain.gs` bila kelak memakai `clasp`.

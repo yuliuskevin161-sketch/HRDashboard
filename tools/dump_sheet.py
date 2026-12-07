@@ -20,11 +20,12 @@ def cell(v):
     return v
 
 rows = []
-# MASTER KARYAWAN punya 35 kolom (A:AI) - sebelumnya berhenti di 32 (AF) sehingga
-# TANGGAL EFEKTIF NON AKTIF, ALASAN KELUAR, dan PENDIDIKAN tidak pernah masuk
-# fixture dan harness buta terhadap kolom-kolom itu (audit D1).
+# Lebar dihitung dari header (kolom terakhir yang berisi), bukan angka tetap.
+# Angka tetap 35 (A:AI) pernah membuat ALASAN KELUAR (kol 36) dan PENDIDIKAN
+# (kol 37) tidak masuk fixture, sehingga harness buta terhadap keduanya.
+ncol = max(c for c in range(1, ws.max_column + 1) if ws.cell(row=1, column=c).value not in (None, ""))
 for r in range(1, ws.max_row + 1):
-    rows.append([cell(ws.cell(row=r, column=c).value) for c in range(1, 36)])
+    rows.append([cell(ws.cell(row=r, column=c).value) for c in range(1, ncol + 1)])
 
 out = Path(__file__).parent / "sheet_values.json"
 out.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")

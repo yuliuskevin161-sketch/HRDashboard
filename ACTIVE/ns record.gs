@@ -292,17 +292,19 @@ function getKaryawanData_() {
   return data;
 }
 
-// Porting apa adanya dari portal (trial_auth_domain.gs / dt qdash.gs).
+// Kolom dicari lewat NAMA header (pencarian dinamis), BUKAN urutan/nomor kolom.
+// Tidak ada posisi cadangan: kolom yang tidak ketemu = -1. Kolom yang wajib untuk suatu
+// operasi diperiksa dengan nsRequireKaryawanCols_ (gagal tertutup, pesan jelas).
 function getKaryawanColIndexMap_(headerRow) {
   const map = {
-    nik: 0,
-    nama: 1,
-    departemen: 2,
-    jabatan: 3,
+    nik: -1,
+    nama: -1,
+    departemen: -1,
+    jabatan: -1,
     level: -1,
-    otorisasi: 4,
-    password: 5,
-    email: 6
+    otorisasi: -1,
+    password: -1,
+    email: -1
   };
   if (!headerRow || !headerRow.length) return map;
   for (let i = 0; i < headerRow.length; i++) {
@@ -317,6 +319,18 @@ function getKaryawanColIndexMap_(headerRow) {
     else if (h === 'email') map.email = i;
   }
   return map;
+}
+
+// Melempar Error bila header wajib tidak ketemu. Dipakai di semua jalur login/identitas.
+function nsRequireKaryawanCols_(colMap, fields) {
+  const label = { nik: 'NIK', nama: 'Nama', password: 'Password', email: 'Email' };
+  const missing = (fields || []).filter(function (f) {
+    return colMap[f] === undefined || colMap[f] === -1;
+  }).map(function (f) { return label[f] || f; });
+  if (missing.length) {
+    throw new Error('Header wajib tidak ditemukan di sheet KARYAWAN: ' + missing.join(', ')
+      + '. Kolom dicari berdasarkan nama header, bukan urutan kolom.');
+  }
 }
 
 /**
@@ -383,7 +397,8 @@ function getKaryawanProfileByEmail_(email) {
 
   const headerRow = data[0];
   const colMap = getKaryawanColIndexMap_(headerRow);
-  const emailCol = colMap.email !== -1 ? colMap.email : 6;
+  nsRequireKaryawanCols_(colMap, ['nik', 'email']);
+  const emailCol = colMap.email;
 
   for (let i = 1; i < data.length; i++) {
     const rowEmail = (data[i][emailCol] || '').toString().trim().toLowerCase();
@@ -403,6 +418,7 @@ function getKaryawanProfileByNik_(nik) {
 
   const headerRow = data[0];
   const colMap = getKaryawanColIndexMap_(headerRow);
+  nsRequireKaryawanCols_(colMap, ['nik']);
 
   for (let i = 1; i < data.length; i++) {
     if (data[i][colMap.nik] && data[i][colMap.nik].toString().trim() === nikTrim) {
@@ -419,8 +435,11 @@ function hasModuleAccess_(nik, moduleName) {
     const nikTrim = nik ? nik.toString().trim() : '';
     if (!nikTrim) return false;
 
+    const nikCol = getKaryawanColIndexMap_(data[0]).nik;
+    if (nikCol === -1) return false;
+
     for (let i = 1; i < data.length; i++) {
-      if (data[i][0] && data[i][0].toString().trim() === nikTrim) {
+      if (data[i][nikCol] && data[i][nikCol].toString().trim() === nikTrim) {
         const accessMap = getModuleAccessMapFromRow_(data[0], data[i], HR_ACCESS_MODULES);
         return !!accessMap[moduleName];
       }
@@ -613,6 +632,7 @@ function userLogin(nik, password) {
 
     const data = getKaryawanData_();
     const colMap = getKaryawanColIndexMap_(data[0]);
+    nsRequireKaryawanCols_(colMap, ['nik', 'password']);
     const given = (password || '').toString().trim();
     for (let i = 1; i < data.length; i++) {
       const rowNik = (data[i][colMap.nik] || '').toString().trim();

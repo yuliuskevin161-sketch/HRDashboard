@@ -54,7 +54,7 @@ Library CDN di `index.html`: Chart.js 4.5.1, chartjs-plugin-datalabels 2.2.0, bo
 
 | Project | Script ID | Peran |
 |---|---|---|
-| NS RECORD (backend + UI) | `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_` | Deployment `@30 "NS RECORD 1.77"` (dipakai pengguna, isi lama) dan `@HEAD` (berisi kode `ACTIVE/` saat ini, uji) |
+| NS RECORD (backend + UI) | `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_` | Deployment `@31 "NS RECORD 2.0"` (dipakai pengguna; ID deployment lama, versi 30 = 1.77 tersimpan untuk rollback) dan `@HEAD` (kode `ACTIVE/` terbaru, URL `/dev`, berjalan sebagai pengguna pembuka) |
 | HRShellWebApp | `1Gw1P9TuJ1cAzBFSCfZAkN4tiV_VN5l_6RjmIUNnoGgKWlZuyZYfDbqKD` | Redirector lama (`CONFIG!A2`); tidak dipakai `ACTIVE/` |
 
 ---
@@ -248,6 +248,17 @@ Header baris 1, data mulai baris 2, dicari by nama header (`NS_MANNING_COLUMN_AL
 
 Sheet diisi manual HR bertahun-tahun. Normalisasi dilakukan **saat baca saja** — sheet tidak pernah ditulis ulang.
 
+**Normalisasi kategori (7 Des 2026, audit kecocokan data REF).** Hanya merapikan ejaan/kapitalisasi/tanda baca; pengelompokan makna sengaja tidak dilakukan.
+
+| Kolom | Fungsi | Aturan |
+|---|---|---|
+| `PENDIDIKAN` | `nsNormalizePendidikan_` | huruf besar; semua jurusan `SMK ...` -> `SMK`; `Madrasah Aliyah`/`MA` -> `SMA` (asumsi setara, ubah bila HR tidak setuju) |
+| `MESIN` | `nsNormalizeMesin_` | `BHP 4` -> `BHP4`; varian `TSP (AHP)` disatukan; `TIDAK ADA` -> tidak diketahui (tidak ada mesin); huruf besar |
+| `ALASAN KELUAR` | `nsNormalizeAlasan_` | spasi rapi + huruf besar; hanya sinonim di `NS_ALASAN_MAP` yang digabung (`MENDAPAT` -> `MENDAPATKAN PEKERJAAN BARU`) |
+| `DESA`, `KELURAHAN`, `KECAMATAN`, `KOTA`, `PROVINSI` | `nsCleanPlace_` + `nsUnifyPlaceVariants_` | buang `: . , ;` di tepi; ejaan yang hanya beda spasi/tanda baca disatukan ke bentuk terbanyak (mis. `Babakan Cikao` -> `Babakancikao`) |
+
+Belum dinormalisasi (butuh keputusan bisnis): pengelompokan 23 alasan keluar ke kategori; salah ketik yang bukan beda spasi (mis. `BABAKANCIKAAO`); kolom `COST CENTER` yang berisi nama provinsi.
+
 ---
 
 ---
@@ -264,8 +275,10 @@ Peta runtime lebih rinci: `documentation/runtime_dependency_mapping.md`.
 
 > Deployment memakai `clasp` dari workspace TERPISAH di scratchpad sesi (file `.clasp.json` dengan `scriptId` di atas dan `rootDir: "."`; salin `ns record.gs` -> `ns record.js`, `ns domain.gs` -> `ns domain.js`, `index.html`, `TrialFrontendHr.html`, `appsscript.json`). Jangan taruh `.clasp.json` di folder sinkron. Login `clasp` global per akun (`~/.clasprc.json`). `clasp push` mengubah `@HEAD` saja; deployment `@30` tidak berubah sampai `clasp version` + `clasp deploy -i <deploymentId> -V <n>`.
 
-- Terakhir dipush ke `@HEAD`: 23 Nov 2026 (login deteksi profil Chrome + form cadangan). Belum diuji di browser; belum ada versi baru; `@30` masih kode lama.
-- Rollback: push isi `LIVE-NS-RECORD-HEAD-2026-11-23/backend/` kembali.
+- Terakhir: 7 Des 2026 dipush ke `@HEAD` lalu dibuat versi 31 "NS RECORD 2.0" dan deployment produksi diarahkan ke versi itu (login deteksi profil Chrome + form cadangan, header KARYAWAN dicari dinamis, normalisasi kategori). Teruji di browser 7 Des 2026: login otomatis profil Chrome berhasil, dashboard Headcount termuat (471 aktif / 359 non-aktif).
+- **Pelajaran deploy:** `clasp update-deployment` oleh akun lain (Miftahul) membuat `/exec` memberi 403 "You need access" untuk semua pengguna sampai akun itu memberi izin: buka editor, jalankan satu fungsi (mis. `nsInspectSpreadsheetLive`; ditolak gerbang admin, tidak masalah) dan setujui izinnya. Lebih aman: deploy dari editor atas nama pembuat script (Iman).
+- Sumber data HR sebenarnya = Script Property `NSRECORD_SPREADSHEET_ID` (berbeda dari ID fallback di kode: fallback 72 aktif vs app 471 aktif). Catat ID aslinya di sini setelah dikonfirmasi.
+- Rollback cepat: `clasp update-deployment <deploymentId> --versionNumber 30 --user default` (kembali ke 1.77). Rollback kode: push isi `LIVE-NS-RECORD-HEAD-2026-11-23/backend/` kembali.
 - Manifest: `executeAs: USER_DEPLOYING`, `access: DOMAIN`.
 
 ### 6.1 Menyalakan prepared dashboard (sekali saja)
@@ -303,7 +316,7 @@ Dari GAS Editor, sebagai admin (akun di `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`): jala
 
 ## 10. Belum Dikerjakan
 
-- **Uji `@HEAD` di browser dan pembuatan versi baru** (`@30` masih kode lama).
+- **Isi `NS_ADMIN_EMAILS`/`NS_ADMIN_NIKS`** (fungsi admin ditolak untuk semua akun) dan uji tab Kontrak, Rekrutmen, Manning di browser.
 - **Panel Turnover & Reason Keluar** — kolom `Reason Keluar` dibaca tapi belum ada panel khusus.
 - **Drill-down profil per orang** — modal detail karyawan.
 - **Tren per Cost Center per bulan di Manning** — `trend`/`trendByType` masih agregat.

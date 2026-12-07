@@ -10,7 +10,7 @@ Arsip monolit Sep 2026 tersimpan di riwayat git (`HEAD`) dan `LIVE-NS-RECORD-HEA
 > **STATUS (23 Nov 2026, dikonsolidasikan 7 Des 2026): model akses diputuskan di `DECISION-003.md` (deteksi profil Chrome + form NIK/password, tanpa filter modul, executeAs USER_DEPLOYING); bagian 4 di bawah SUDAH USANG. Terpush ke @HEAD project NS RECORD.**
 > **STATUS LAMA: KODE KERJA AKTIF (DECISION-002, 12 Nov 2026).**
 > Development modul HR dilanjutkan **di folder ini**; DT SUMMARY diparkir.
-> Arsip Sep 2026 = riwayat git. Deploy produksi (`@30`) **belum** dibuat versi baru.
+> Arsip Sep 2026 = riwayat git. Deploy: 7 Des 2026 `@HEAD` dan deployment produksi (ID lama, kini `@31 "NS RECORD 2.0"`) sudah berisi kode `ACTIVE/`; versi 30 (1.77) tersimpan untuk rollback. Teruji di browser 7 Des 2026 (login profil Chrome + dashboard Headcount OK).
 > Alasan historis pemilihan arsitektur: `DECISION-001.md` (sudah digantikan).
 
 ---
@@ -56,7 +56,7 @@ lagi penyalinan ulang rutin. Cek cepat: `grep -c "PATCH P[0-9]" "ns domain.gs"` 
 
 ---
 
-## 3. Deploy (belum dilakukan — menunggu keputusan model akses data)
+## 3. Deploy (panduan membuat project baru; per 7 Des 2026 project NS RECORD yang ada sudah di-deploy lewat clasp, lihat `documentation/ns_record_architecture.md` bagian 6)
 
 1. Buat project Apps Script baru.
 2. Buat 5 file dengan nama persis: `ns record.gs`, `ns domain.gs`, `index.html`,

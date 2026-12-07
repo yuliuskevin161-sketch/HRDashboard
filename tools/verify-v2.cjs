@@ -347,6 +347,53 @@ console.log('\n=== 4b. Normalisasi data kategori (audit kecocokan REF, 7 Des 202
   check('mesin: Manning mesinList tanpa varian', (mn.data.perCostCenter || []).every(cc => noDupVariants((cc.mesinList || []).map(m => m.name)).length === 0));
 }
 
+console.log('\n=== 4c. Header sheet KARYAWAN dicari dinamis (bukan urutan kolom) ===');
+{
+  const ssId = call('getKaryawanSpreadsheetId_');
+  const original = karyawanValues.map(r => r.slice());
+  const clearAuth = () => {
+    call('nsAuthInvalidateCache_', ssId);
+    Object.keys(cacheStore).filter(k => k.indexOf('nsloginfail_') === 0).forEach(k => { delete cacheStore[k]; });
+  };
+  const setSheet = (rows) => { karyawanValues.length = 0; rows.forEach(r => karyawanValues.push(r)); clearAuth(); };
+  const dropCol = (rows, name) => { const i = rows[0].indexOf(name); return rows.map(r => r.filter((_, c) => c !== i)); };
+  const renameHeader = (rows, from, to) => rows.map((r, n) => n === 0 ? r.map(h => h === from ? to : h) : r);
+  const withSession = (email, fn) => { const prev = sessionEmail; sessionEmail = email; try { return fn(); } finally { sessionEmail = prev; } };
+
+  // A. kolom diacak: urutan dibalik + kolom 'Level' disisipkan di depan -> tetap cocok lewat nama header
+  setSheet(original.map((r, n) => [n === 0 ? 'Level' : 3].concat(r.slice().reverse())));
+  const shuffled = withSession('uji@contoh.com', () => parse(call('getSessionUserInfo')));
+  check('kolom diacak: login SSO tetap sukses', shuffled.status === 'success', shuffled.message);
+  check('kolom diacak: NIK terbaca dari header NIK', shuffled.data && String(shuffled.data.nik) === '999', shuffled.data && String(shuffled.data.nik));
+  check('kolom diacak: izin modul terbaca dari header (bukan kolom 0)', !!shuffled.data && shuffled.data.modules.every(m => m.allowed === true), JSON.stringify(shuffled.data && shuffled.data.modules));
+  const shuffledLogin = parse(call('userLogin', '999', 'rahasia'));
+  check('kolom diacak: login NIK/password tetap sukses', shuffledLogin.status === 'success', shuffledLogin.message);
+
+  // B. header Email hilang -> berhenti dengan pesan jelas, BUKAN jatuh ke kolom nomor 7
+  setSheet(renameHeader(original, 'Email', 'Surel'));
+  const noEmail = withSession('uji@contoh.com', () => parse(call('getSessionUserInfo')));
+  check('header Email hilang: status error (bukan forbidden/tidak terdaftar)', noEmail.status === 'error', noEmail.status + ' ' + noEmail.message);
+  check('header Email hilang: pesan menyebut kolom Email', /Email/.test(noEmail.message || ''), noEmail.message);
+
+  // C. header Password hilang -> login ditolak, tidak diam-diam memakai kolom nomor 6
+  setSheet(renameHeader(original, 'Password', 'Sandi'));
+  const noPwd = parse(call('userLogin', '999', 'rahasia'));
+  check('header Password hilang: login TIDAK sukses', noPwd.status !== 'success', noPwd.status);
+  check('header Password hilang: pesan menyebut kolom Password', /Password/.test(noPwd.message || ''), noPwd.message);
+
+  // D. header NIK hilang
+  setSheet(renameHeader(original, 'NIK', 'No Induk'));
+  const noNik = parse(call('userLogin', '999', 'rahasia'));
+  check('header NIK hilang: login TIDAK sukses', noNik.status !== 'success', noNik.status);
+  check('header NIK hilang: pesan menyebut kolom NIK', /NIK/.test(noNik.message || ''), noNik.message);
+
+  // pulihkan sheet uji + cache
+  setSheet(original);
+  const restored = withSession('uji@contoh.com', () => parse(call('getSessionUserInfo')));
+  check('sheet dipulihkan: SSO normal lagi', restored.status === 'success', restored.message);
+}
+sessionEmail = 'uji@contoh.com';
+
 console.log('\n=== 5. doGet + includeHtml_ ===');
 const page = call('doGet');
 check('doGet mengembalikan objek halaman', !!page);

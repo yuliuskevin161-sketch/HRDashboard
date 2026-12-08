@@ -34,7 +34,7 @@ kode 8 Nov 2026 dan paritasnya sudah dilepas sejak DECISION-002.
 ## Langkah
 
 ```bash
-cd "/home/iman/SynologyDrive/0. DT SUMMARY"
+cd "$HOME/GoogleDrive/MEX ANTIGRAVITY/0. DT SUMMARY"
 git pull
 git checkout -b feat/hr-<nama-perubahan>
 

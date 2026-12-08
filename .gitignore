@@ -9,7 +9,7 @@ graphify-out/cache/
 REF/
 tools/sheet_values.json
 
-# Windows / SynologyDrive noise
+# Windows noise
 Thumbs.db
 desktop.ini
 @eaDir/

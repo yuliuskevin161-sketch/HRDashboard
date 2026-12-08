@@ -9,7 +9,8 @@
     "test:tooling": "node --test tools/tests/*.test.cjs",
     "sync:docs": "node tools/sync-docs.cjs",
     "test:legacy": "node tools/harness.js && node tools/check_html.js",
-    "audit:headers": "node tools/audit-headers.cjs"
+    "audit:headers": "node tools/audit-headers.cjs",
+    "audit:docs": "node tools/audit-docs.cjs"
   },
   "keywords": [],
   "author": "",

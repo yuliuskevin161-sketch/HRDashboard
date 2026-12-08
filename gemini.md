@@ -21,13 +21,60 @@ Semua setup AI tools, skill, plugin, MCP server, dan runtime inti berada di **le
 
 ### Level LOKAL (khusus project `0. HR DASHBAORD`)
 - **Hanya dependensi lokal** (di luar folder sinkron Google Drive: Linux `~/.local/share/hr-dashbaord-deps`, Windows `C:\npm-local\hr-dashbaord`, dikelola lewat `ensure-deps.cjs` — tidak di-commit).
-- **Skrip, uji, & konfigurasi spesifik project**: `package.json`, `tools/verify-v2.cjs`, `tools/dump_sheet.py`, `sync-graphify.*`, `.gitignore`, dan artefak regenerable lokal (`graphify-input/`, `graphify-out/`).
+- **Skrip, uji, & konfigurasi spesifik project**: `package.json`, `tools/verify-v2.cjs`, `tools/tests/`, `tools/sync-docs.cjs`, `tools/dump_sheet.py`, `sync-graphify.*`, `.gitignore`, dan artefak regenerable lokal (`graphify-input/`, `graphify-out/`).
 
 **DILARANG** membuat salinan lokal `.agents/skills/`, `.claude/skills/`, `.agents/mcp_config.json`, `venv/`, atau setup ulang GitNexus/Graphify/LangGraph/Context7/Superpowers di dalam folder project ini. Pengecualian: salinan skill `gitnexus-*` di `.claude/skills/` ditulis otomatis oleh `gitnexus analyze`; jangan diedit dan bukan sumber kebenaran (yang berlaku skill global). Selalu gunakan setup global & import dari `shared_core`.
 
 <!-- /monorepo-global-setup -->
 
-## Konteks project (baseline 7 Des 2026)
+<!-- gitnexus:start -->
+# GitNexus — Code Intelligence
+
+This project is indexed by GitNexus as **HRDASHBOARD**.
+
+> Index stale? Run `node .gitnexus/run.cjs analyze --index-only` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? Bootstrap with `npx`, `bunx`, or `pnpm dlx` — e.g. `bunx gitnexus@latest analyze` (npm 11 npx crash; #1939).
+
+## Always Do
+
+- **MUST run impact before editing.** Use `impact({target: "symbolName", direction: "upstream"})` or `node .gitnexus/run.cjs impact "symbolName" --direction upstream --repo .`; report callers, processes, and risk. Never substitute grep for graph analysis. For unified PDG impact, add `mode: "pdg"` with optional `line: <N>` — it returns statement-level `affectedStatements` over CDG + REACHING_DEF and inter-procedural symbols in `interproceduralByDepth`/`byDepth`; no-layer/degraded PDG results are UNKNOWN-risk notes (`--pdg` layer). CLI equivalent: `node .gitnexus/run.cjs impact "symbolName" --direction upstream --mode pdg --line <N> --repo .`.
+- **MUST analyze graph changes before committing.** Use `detect_changes({scope: "all"})` (MCP) or `node .gitnexus/run.cjs detect-changes --scope all --repo .` (CLI fallback). `partial: true` or `truncated: true` is not a clean check — a zero means unseen, not unaffected; re-run it. For regression review: `detect_changes({scope: "compare", base_ref: "main"})` or `node .gitnexus/run.cjs detect-changes --scope compare --base-ref "main" --repo .`.
+- MUST warn on HIGH/CRITICAL `risk` pre-edit; never use `riskSharedAxes` to waive a HIGH/CRITICAL `risk` warning. Compare File/symbol: MCP File omits axes; Graph-RAG expands File.
+- **MUST treat `risk: UNKNOWN` as unresolved, not as low.** An empty caller set is not evidence the symbol is unused — it can also mean the callers are not resolvable by the index (plain-object property access, dynamic dispatch, cross-language calls). `impact` pairs `UNKNOWN` with a `riskNote` saying so. Confirm with a text search before treating the symbol as safe to change or delete; do not proceed on the strength of a zero.
+- **MUST use `query({search_query: "concept"})` for concepts/flows, `context({name: "symbolName"})` for a named symbol, or `impact` for blast radius, on read-only callers, dependencies, imports, or execution flow.** Graph first; text search only for empty/`UNKNOWN`/literals.
+- For security review, `explain({target: "fileOrSymbol"})` lists taint findings (source→sink flows; needs `analyze --pdg`).
+- For control/data dependence, `pdg_query({mode: "controls", target: "fileOrSymbol"})` answers "under what condition does X run?" (CDG, incl. guard clauses) and `pdg_query({mode: "flows", target, variable})` traces "where does variable Y flow?" (REACHING_DEF). `--pdg` layer.
+
+## Never Do
+
+- NEVER edit a function, class, or method before MCP/CLI impact analysis.
+- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis, and never read `UNKNOWN` as an all-clear — it means the walk could not answer, which is the one verdict that requires confirming by other means.
+- NEVER rename symbols with find-and-replace — use `rename` which understands the call graph.
+- NEVER commit before MCP/CLI graph change analysis.
+
+## Resources
+
+| Resource | Use for |
+| --- | --- |
+| `gitnexus://repo/HRDASHBOARD/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/HRDASHBOARD/clusters` | All functional areas |
+| `gitnexus://repo/HRDASHBOARD/processes` | All execution flows |
+| `gitnexus://repo/HRDASHBOARD/process/{name}` | Step-by-step execution trace |
+
+## CLI
+
+| Task | Read this skill file |
+| --- | --- |
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
+
+<!-- gitnexus:end -->
+
+<!-- project-workflow:start -->
+# Workflow Project (baseline 7 Des 2026)
 
 HR DASHBOARD (NS RECORD 2.0): web app Apps Script untuk pelaporan karyawan Non Staff PT DAM. Rujukan utama: `documentation/ns_record_architecture.md` (satu sumber kebenaran), `documentation/runtime_dependency_mapping.md`, `ACTIVE/DECISION-003.md`, `ACTIVE/README-DEPLOY.md`.
 
@@ -36,17 +83,18 @@ HR DASHBOARD (NS RECORD 2.0): web app Apps Script untuk pelaporan karyawan Non S
 - **Akun kerja agen (WAJIB, khusus project HR DASHBOARD)**: satu-satunya akun untuk `clasp`, Sheets/Drive API, dan kredensial lain adalah akun domain PT DAM milik Yulius, profil clasp **`kevin`** (`clasp -u kevin ...`; `python3 tools/fetch_sheet.py <id|alias> <tab> --summary --user kevin`). Email lengkap ada di memori agen, sengaja tidak ditulis di repo publik. DILARANG memakai profil/token akun lain (`default`, `manex`, dst.) dan DILARANG menjalankan skrip yang menyegarkan atau mengiterasi semua profil di `~/.clasprc.json`. Token tidak dicetak/ditulis ke berkas; `--out` hanya ke folder di luar repo; sheet berisi PII dibaca dengan `--summary`. Tulis ke sheet, push, dan deploy tetap butuh persetujuan eksplisit. Aturan ini hanya untuk project ini; project lain memakai akun dan aturannya sendiri.
 - **Produksi**: project NS RECORD (scriptId `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_`), deployment tetap di versi 31 "NS RECORD 2.0"; rollback ke versi 30. Prosedur deploy via `clasp` dan pelajarannya: arsitektur bagian 6.
 - **Akses**: `executeAs: USER_DEPLOYING` + `DOMAIN`. Login utama = profil Chrome (`getSessionUserInfo`, email sesi -> kolom Email sheet KARYAWAN); cadangan = form NIK/password (`userLogin`). Tanpa filter modul; gerbang data = profil Google domain. Fungsi admin fail-closed: butuh Script Property `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS` (saat ini kosong). Scheduler hanya menerima NIK di `NS_DASHBOARD_REFRESH_NIK`.
+- **Trigger scheduler (WAJIB dicek)**: refresh harian ~01:00 adalah trigger time-based (pemasang `nsInstallDailyDashboardRefresh`, handler `nsRefreshDashboardCache_`). Trigger adalah objek runtime: `clasp push` dan deploy TIDAK mengubahnya (insiden DT SUMMARY 10 Sep 2026: jadwal direvisi di kode tiga kali, pemasang tidak dijalankan, trigger lama jalan diam-diam berhari-hari). Setelah mengubah jadwal atau handler: (a) jalankan `nsInstallDailyDashboardRefresh` sekali dari editor oleh akun di allowlist admin (`NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`; fail-closed bila kosong), (b) buka halaman Triggers dan cocokkan jam dan handler dengan kode. Deploy sukses bukan bukti jadwal baru aktif. Rincian fungsi admin: `ACTIVE/README-DEPLOY.md`.
 - **Aturan header dinamis (WAJIB)**: kolom sheet dicari lewat nama header, bukan posisi/hitungan kolom; header wajib hilang = gagal tertutup dengan pesan jelas.
 - **Sumber data**: sheet KARYAWAN di DATA KARYAWAN (auth; jangan diubah, dipakai aplikasi lain); sheet HR dari Script Property `NSRECORD_SPREADSHEET_ID` (bukan ID fallback di kode).
 - **Rencana**: pecah jadi tiga modul (HR Department KPI, HR Operation, Employee Administration); daftar pekerjaan terbuka: arsitektur bagian 8-9.
 
 ## Sebelum mengedit simbol apa pun
 - `PYTHONPATH="<akar monorepo>" python3 -c "from shared_core.core_setup import run_gitnexus; run_gitnexus('impact', '<namaSimbol>', '-d', 'upstream', '-r', '0. HR DASHBAORD', repo_root='.')"` (atau MCP `impact`); laporkan blast radius. Contoh: `nsBuildRecords_` = HIGH (5 pemanggil).
-- Indeks membaca salinan `graphify-input/active/*.js`: sinkronkan dulu (`cp "ACTIVE/ns domain.gs" "graphify-input/active/ns domain.js"`, idem `ns record`), lalu `run_gitnexus('analyze','--index-only',repo_root='.',check=False)`. `sync-graphify.ps1` usang.
+- Indeks membaca salinan `graphify-input/active/*.js`: sinkronkan dulu dengan `npm run sync:docs` (menyalin ACTIVE/ dan documentation/ ke `graphify-input/`, dan menyamakan `AGENTS.md`/`gemini.md` dengan `CLAUDE.md`; tes `doc-sync` menjaganya), lalu `run_gitnexus('analyze','--index-only',repo_root='.',check=False)`. `sync-graphify.ps1` usang.
 - GitNexus: utamakan MCP global (`impact`, `detect_changes`). Cadangan CLI setara: `shared_core.run_gitnexus` (contoh di atas) atau `node .gitnexus/run.cjs <perintah>` (dipakai blok GitNexus otomatis di bawah). Jangan membuat instalasi GitNexus baru di folder ini.
 
 ## Setelah mengubah `ACTIVE/` atau `documentation/`
-- `node tools/verify-v2.cjs` (atau `npm test`): **WAJIB hijau** (83 cek).
+- `npm test`: **WAJIB hijau** = `node tools/verify-v2.cjs` (83 cek) + tes tooling `node --test tools/tests/*.test.cjs` (10 tes: berkas agen identik, salinan `graphify-input/` identik). Bila merah karena paritas: `npm run sync:docs` (juga dijalankan sesudah `gitnexus analyze`, yang menulis ulang blok di berkas agen). Edit `CLAUDE.md` saja; `AGENTS.md` dan `gemini.md` adalah salinannya.
 - Fixture dari xlsx: `python3 tools/dump_sheet.py` (lebar dihitung dari header). Baca sheet live baca-saja: `python3 tools/fetch_sheet.py` (`--summary`; `--out` hanya di luar repo).
 - Dokumentasi: perbarui `documentation/ns_record_architecture.md` bila arsitektur/kontrak berubah; salin ke `graphify-input/documentation/`.
 
@@ -57,5 +105,5 @@ HR DASHBOARD (NS RECORD 2.0): web app Apps Script untuk pelaporan karyawan Non S
 - Blok di antara marker `gitnexus:start/end` ditulis ulang otomatis oleh `analyze`: jangan edit di dalamnya.
 - `graphify-out/cache/`, `node_modules/` tidak di-commit. Dependensi lokal di luar folder sinkron (`ensure-deps.cjs`).
 - Arsip (hanya rujukan, bukan kode kerja): `LIVE-NS-RECORD-HEAD-2026-11-23/` (salinan live v30), `SNAPSHOT-PORTAL-2026-11-23/`.
+<!-- project-workflow:end -->
 
-# GEMINI.md

@@ -4,8 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tools/verify-v2.cjs",
+    "test": "npm run test:v2 && npm run test:tooling",
     "test:v2": "node tools/verify-v2.cjs",
+    "test:tooling": "node --test tools/tests/*.test.cjs",
+    "sync:docs": "node tools/sync-docs.cjs",
     "test:legacy": "node tools/harness.js && node tools/check_html.js"
   },
   "keywords": [],

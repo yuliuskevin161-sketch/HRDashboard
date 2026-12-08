@@ -105,7 +105,7 @@ Fungsi admin (`nsSelfCheck`, `nsClearAuthCache`, `nsRecordSelfTest`, `nsInstallD
 ## 7. Standar kode
 
 - Kode eksekusi `.gs` 100% ASCII. Spreadsheet dibuka dengan `SpreadsheetApp.openById(...)`.
-- Perubahan simbol: GitNexus `impact` sebelum edit, `detect_changes` sebelum commit. Indeks membaca salinan `graphify-input/active/*.js` (sinkronkan dengan `cp "ACTIVE/ns domain.gs" "graphify-input/active/ns domain.js"`, idem `ns record`), lalu `analyze --index-only`; `detect_changes` hanya melihat berkas yang tracked/staged. `sync-graphify.ps1` usang (tidak ada versi `.sh`).
+- Perubahan simbol: GitNexus `impact` sebelum edit, `detect_changes` sebelum commit. Indeks membaca salinan `graphify-input/active/*.js` (sinkronkan dengan `npm run sync:docs`; tes `tools/tests/doc-sync.test.cjs` menjaga paritasnya), lalu `analyze --index-only`; `detect_changes` hanya melihat berkas yang tracked/staged. `sync-graphify.ps1` usang (tidak ada versi `.sh`).
 - Jangan commit `REF/` dan `tools/sheet_values.json` (PII, di-ignore).
 
 ## 8. Masalah data terbuka

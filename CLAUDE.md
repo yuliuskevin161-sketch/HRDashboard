@@ -94,7 +94,7 @@ HR DASHBOARD (NS RECORD 2.0): web app Apps Script untuk pelaporan karyawan Non S
 - GitNexus: utamakan MCP global (`impact`, `detect_changes`). Cadangan CLI setara: `shared_core.run_gitnexus` (contoh di atas) atau `node .gitnexus/run.cjs <perintah>` (dipakai blok GitNexus otomatis di bawah). Jangan membuat instalasi GitNexus baru di folder ini.
 
 ## Setelah mengubah `ACTIVE/` atau `documentation/`
-- `npm test`: **WAJIB hijau** = `node tools/verify-v2.cjs` (83 cek) + tes tooling `node --test tools/tests/*.test.cjs` (10 tes: berkas agen identik, salinan `graphify-input/` identik). Bila merah karena paritas: `npm run sync:docs` (juga dijalankan sesudah `gitnexus analyze`, yang menulis ulang blok di berkas agen). Edit `CLAUDE.md` saja; `AGENTS.md` dan `gemini.md` adalah salinannya.
+- `npm test`: **WAJIB hijau** = `node tools/verify-v2.cjs` (83 cek) + tes tooling `node --test tools/tests/*.test.cjs` (16 tes: berkas agen identik, salinan `graphify-input/` identik, fungsi yang dipanggil HTML via `google.script.run` ada di `.gs` dan tidak privat). Bila merah karena paritas: `npm run sync:docs` (juga dijalankan sesudah `gitnexus analyze`, yang menulis ulang blok di berkas agen). Edit `CLAUDE.md` saja; `AGENTS.md` dan `gemini.md` adalah salinannya.
 - Fixture dari xlsx: `python3 tools/dump_sheet.py` (lebar dihitung dari header). Baca sheet live baca-saja: `python3 tools/fetch_sheet.py` (`--summary`; `--out` hanya di luar repo).
 - Dokumentasi: perbarui `documentation/ns_record_architecture.md` bila arsitektur/kontrak berubah; salin ke `graphify-input/documentation/`.
 

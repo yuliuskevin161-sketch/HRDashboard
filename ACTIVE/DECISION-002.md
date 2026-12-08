@@ -2,6 +2,7 @@
 
 **Tanggal:** 12 November 2026
 **Status:** Diterima — **menggantikan DECISION-001**
+**Catatan pembaruan (8 Des 2026):** (1) `ACTIVE-v2/` kini `ACTIVE/` (konsolidasi 7 Des 2026). (2) Gerbang tes sekarang 83 cek (`node tools/verify-v2.cjs`), bukan 47. (3) Model akses dan deploy yang masih terbuka di sini sudah diputuskan di `DECISION-003.md` (deploy `USER_DEPLOYING` + domain, versi 31). (4) Remote GitHub dimigrasikan ke `yuliuskevin161-sketch/HRDashboard` (remote `origin`); `imannurchaedi-max/HRDASHBOARD` kini remote `lama` (cadangan). Isi di bawah dipertahankan sebagai riwayat.
 **Pemicu:** pemilik project memutuskan menghentikan pengembangan di DT SUMMARY per hari ini dan melanjutkan development modul HR di `0. HR DASHBAORD`.
 
 ---

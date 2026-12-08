@@ -2,6 +2,7 @@
 
 **Tanggal:** 12 November 2026
 **Status:** ~~Diterima~~ **DIGANTIKAN oleh `DECISION-002.md` (12 Nov 2026)** — DT SUMMARY diparkir, development lanjut di `ACTIVE-v2/`. Dokumen ini disimpan sebagai riwayat alasan.
+**Catatan pembaruan (8 Des 2026):** `ACTIVE-v2/` sudah dikonsolidasikan menjadi `ACTIVE/` (7 Des 2026); semua rujukan `ACTIVE-v2/` di bawah dibaca sebagai `ACTIVE/`. Isi dokumen dipertahankan apa adanya sebagai riwayat alasan.
 **Konteks:** hasil extract balik modul HR dari portal ke standalone (`ACTIVE-v2/`)
 
 ---

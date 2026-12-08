@@ -1,30 +1,12 @@
-<!-- TOOLS-GUIDANCE: pembagian tugas tools AI di monorepo ini -->
-
 <!-- PLATFORM-POINTER:start -->
 ## Platform PC (aturan umum, tools, skill)
 
 Aturan umum lintas proyek dan agen dimuat dari berkas GLOBAL agen di PC ini (`~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`; Windows `%USERPROFILE%\...`), bukan dari folder sinkron. Deteksi: bila bagian "Aturan Umum Lintas Proyek dan Agen" tidak ada di konteks Anda, platform belum terpasang di PC ini; jalankan `python3 "<akar GoogleDrive/MEX ANTIGRAVITY>/_platform/install_platform.py"` (Windows: `python`), lalu mulai ulang sesi. Berkas ini hanya memuat konfigurasi spesifik proyek; aturan proyek yang lebih ketat menang.
 <!-- PLATFORM-POINTER:end -->
 
-## Panduan Penggunaan Tools AI (WAJIB dibaca sebelum bekerja)
+## Tools dan skill (global)
 
-Gunakan tools yang TEPAT untuk tiap langkah - pakai yang paling ringan yang cukup; jangan kerjakan manual apa yang bisa dikerjakan tool.
-
-1. **Context7 (dokumentasi terkini)** - SEBELUM menulis kode yang memakai library/framework/API eksternal. Ambil docs versi-spesifik: MCP `resolve-library-id` -> `query-docs`, atau CLI `ctx7 library` -> `ctx7 docs`. Mencegah halusinasi API.
-
-2. **GitNexus (peta codebase & blast radius)** - SEBELUM mengedit kode yang SUDAH ada: impact analysis (upstream) untuk tahu siapa yang memanggil & apa yang rusak. SETELAH edit: `detect-changes` sebelum commit. Jangan edit buta.
-
-3. **Superpowers (disiplin proses)** - untuk SEMUA task pembangunan: spec -> plan -> TDD red/green -> subagent-driven development -> review (YAGNI & DRY).
-
-4. **Anthropic Skills (keahlian task spesifik)** - untuk task khusus: dokumen `docx`/`pdf`/`pptx`/`xlsx`, `webapp-testing`, `frontend-design`, `mcp-builder`, dll. Sebut nama skill (mis. "Use the PDF skill to ...").
-
-5. **LangGraph (orkestrasi workflow)** - untuk workflow multi-langkah/agent, rangkai sebagai graph.
-
-6. **Graphify (anatomi kode/AST)** - untuk analisis struktur & data/control dependence mendalam.
-
-Ketersediaan: Context7 = semua agent (CLI ctx7 + MCP aktif di Claude Code & Antigravity); Superpowers = Claude Code, Codex & Antigravity (symlink global ~/.gemini/config/skills/); Anthropic Skills = Claude Code.
-
-Prinsip: **pintar** (fakta/docs, bukan tebak) -> **teliti** (TDD + impact analysis) -> **hemat** (load on-demand, plan-first, manfaatkan index).
+Context7, GitNexus, Graphify, Superpowers, Anthropic Skills, dan LangGraph berlaku universal dan diatur di aturan umum global (bagian "0. Tools dan skill" pada `~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`). Jangan menyalin daftar tools ke berkas ini; tulis hanya aturan spesifik proyek.
 
 <!-- monorepo-global-setup -->
 ## Setup Global vs Lokal — WAJIB
@@ -41,10 +23,9 @@ Semua setup AI tools, skill, plugin, MCP server, dan runtime inti berada di **le
 - **Hanya dependensi lokal** (di luar folder sinkron Google Drive: Linux `~/.local/share/hr-dashbaord-deps`, Windows `C:\npm-local\hr-dashbaord`, dikelola lewat `ensure-deps.cjs` — tidak di-commit).
 - **Skrip, uji, & konfigurasi spesifik project**: `package.json`, `tools/verify-v2.cjs`, `tools/dump_sheet.py`, `sync-graphify.*`, `.gitignore`, dan artefak regenerable lokal (`graphify-input/`, `graphify-out/`).
 
-**DILARANG** membuat salinan lokal `.agents/skills/`, `.claude/skills/`, `.agents/mcp_config.json`, `venv/`, atau setup ulang GitNexus/Graphify/LangGraph/Context7/Superpowers di dalam folder project ini. Selalu gunakan setup global & import dari `shared_core`.
+**DILARANG** membuat salinan lokal `.agents/skills/`, `.claude/skills/`, `.agents/mcp_config.json`, `venv/`, atau setup ulang GitNexus/Graphify/LangGraph/Context7/Superpowers di dalam folder project ini. Pengecualian: salinan skill `gitnexus-*` di `.claude/skills/` ditulis otomatis oleh `gitnexus analyze`; jangan diedit dan bukan sumber kebenaran (yang berlaku skill global). Selalu gunakan setup global & import dari `shared_core`.
 
 <!-- /monorepo-global-setup -->
-
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
@@ -93,61 +74,34 @@ This project is indexed by GitNexus as **HRDASHBOARD**.
 <!-- gitnexus:end -->
 
 <!-- project-workflow:start -->
-# Workflow Project (terverifikasi 28 Agu 2026)
+# Workflow Project (baseline 7 Des 2026)
 
-Repo ini punya remote GitHub: **https://github.com/imannurchaedi-max/HRDASHBOARD** (branch `main`). Klaim "SUDAH git" benar. **Koreksi 12 Nov 2026:** salinan lokal sempat kehilangan folder `.git` (kemungkinan karena sync) dan sudah disambungkan ulang ke commit `5fbd562`. Karena folder ini kini **kode kerja aktif** (DECISION-002): jalankan `git pull` sebelum mulai, commit tiap perubahan, dan JANGAN pernah commit `REF/` atau `tools/sheet_values.json` (PII — sudah di-`.gitignore`).
+HR DASHBOARD (NS RECORD 2.0): web app Apps Script untuk pelaporan karyawan Non Staff PT DAM. Rujukan utama: `documentation/ns_record_architecture.md` (satu sumber kebenaran), `documentation/runtime_dependency_mapping.md`, `ACTIVE/DECISION-003.md`, `ACTIVE/README-DEPLOY.md`.
 
-## Konsolidasi ACTIVE-v2/ → ACTIVE/ (7 Des 2026)
-
-Per 7 Des 2026 seluruh kode kerja `ACTIVE-v2/` dipindahkan menimpa `ACTIVE/`, dan folder `ACTIVE-v2/` serta `ACTIVE/ShellWebApp.gs` dihapus agar hanya ada satu folder kerja aktif (`ACTIVE/`). Arsip monolit Sep 2026 tetap tersimpan di riwayat git (`HEAD`) dan `LIVE-NS-RECORD-HEAD-2026-11-23/backend/`.
-Pemetaan arsitektur saat ini (`ACTIVE/` vs monolit lama Sep 2026):
-
-| Lama (monolit Sep 2026, di git/`LIVE-NS-RECORD-HEAD-2026-11-23/`) | Aktif (`ACTIVE/`, eks-`ACTIVE-v2/`) | Status |
-|---|---|---|
-| `ns record.gs` 1.897 baris: `doGet`, login NIK/password + SSO, sesi, throttle, 4 endpoint HR, cache, scheduler | dipecah: `ns domain.gs` (logika HR, dari portal) + `ns record.gs` (auth SSO, cache izin, gerbang admin, `doGet`) + `appsscript.json` (manifest) | dipindah & dipecah |
-| `index.html` 2.443 baris (shell + login + UI 4 modul) | `index.html` (shell: nav, tema, loader, bootstrap) + `TrialFrontendHr.html` (UI HR 2.134 baris dari portal) | dipindah & dipecah |
-| `ShellWebApp.gs` (redirector via `CONFIG!A2`) | — `doGet` langsung di `ns record.gs` | dibuang |
-| Login NIK/password: `userLogin`, `keepSessionAlive`, `revalidateUser`, throttle 5×/15 mnt | SSO profil Chrome (`getSessionUserInfo`) sebagai login utama + `userLogin` (NIK/password, throttle 5×/15 mnt) sebagai cadangan; `keepSessionAlive`/`revalidateUser` dihapus | diganti (DECISION-003, 23 Nov 2026) |
-| `getKaryawanProfileByNik_`, `getKaryawanProfileByEmail_`, `hasModuleAccess_`, `getModuleAccessMapFromRow_` | diporting ke `ns record.gs` (`...ByNik_` hanya untuk jalur scheduler) | dipindah |
-| `nsForbidden_`, `nsUserResponse_` | kontrak JSON endpoint domain | dihapus |
-| `tools/harness.js`, `tools/check_html.js` | untuk arsip monolit Sep 2026 (sudah tidak sesuai struktur 5 file `ACTIVE/`) | usang |
-| — | `tools/verify-v2.cjs` (58 cek), `DECISION-001/002/003.md`, `README-DEPLOY.md` | baru |
-
-Aturan:
-
-- **Semua perubahan kode HR dilakukan di `ACTIVE/`**.
-- Arsip monolit Sep 2026 hanya dirujuk dari riwayat git / `LIVE-NS-RECORD-HEAD-2026-11-23/backend/` (jangan disalin utuh ke `ACTIVE/`, karena auth lamanya bertentangan dengan DECISION-003).
-- Butuh fitur dari versi lama? **Port manual** bagian yang perlu saja, lalu **tambah cek baru** di `tools/verify-v2.cjs`.
+- **Aturan folder kode (WAJIB, agar modul tidak tercampur)**: kode HR dibagi per modul, satu sub-folder di `ACTIVE/` = satu project Apps Script: `ACTIVE/DEPT KPI/` (Departemen KPI), `ACTIVE/OPR/` (Operation), `ACTIVE/EMA/` (Employee Administration). Kode sebuah modul hanya boleh ada di sub-foldernya, dan jangan menyalin kode antar-modul. Isi akar `ACTIVE/` (`ns record.gs`, `ns domain.gs`, `index.html`, `TrialFrontendHr.html`, `appsscript.json`) = kode produksi NS RECORD 2.0 lama; tidak dipindah atau dihapus sebelum ada keputusan. `ns domain.gs` memuat 4 patch keamanan permanen (`grep -c "PATCH P[0-9]" "ns domain.gs"` -> 3) yang tidak boleh hilang.
+- **Repo**: remote `origin` = `https://github.com/yuliuskevin161-sketch/HRDashboard` (branch `main`; dimigrasikan 8 Des 2026). Remote `lama` = `https://github.com/imannurchaedi-max/HRDASHBOARD` (cadangan, tidak dipakai lagi). `.git` tidak tersinkron antar PC: PC lain mengganti remote sendiri. `git pull` sebelum mulai; commit per perubahan selesai; `git add <berkas>` satu per satu. JANGAN commit `REF/` atau `tools/sheet_values.json` (PII, di-gitignore). Jangan taruh data produksi/PII di repo.
+- **Produksi**: project NS RECORD (scriptId `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_`), deployment tetap di versi 31 "NS RECORD 2.0"; rollback ke versi 30. Prosedur deploy via `clasp` dan pelajarannya: arsitektur bagian 6.
+- **Akses**: `executeAs: USER_DEPLOYING` + `DOMAIN`. Login utama = profil Chrome (`getSessionUserInfo`, email sesi -> kolom Email sheet KARYAWAN); cadangan = form NIK/password (`userLogin`). Tanpa filter modul; gerbang data = profil Google domain. Fungsi admin fail-closed: butuh Script Property `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS` (saat ini kosong). Scheduler hanya menerima NIK di `NS_DASHBOARD_REFRESH_NIK`.
+- **Aturan header dinamis (WAJIB)**: kolom sheet dicari lewat nama header, bukan posisi/hitungan kolom; header wajib hilang = gagal tertutup dengan pesan jelas.
+- **Sumber data**: sheet KARYAWAN di DATA KARYAWAN (auth; jangan diubah, dipakai aplikasi lain); sheet HR dari Script Property `NSRECORD_SPREADSHEET_ID` (bukan ID fallback di kode).
+- **Rencana**: pecah jadi tiga modul (HR Department KPI, HR Operation, Employee Administration); daftar pekerjaan terbuka: arsitektur bagian 8-9.
 
 ## Sebelum mengedit simbol apa pun
-- `python -c "from shared_core.core_setup import run_gitnexus; run_gitnexus('impact', '<namaSimbol>', '-d', 'upstream', '-r', '0. HR DASHBAORD', repo_root='.')"` — wajib; laporkan blast radius ke user. Contoh: `nsBuildRecords_` = HIGH (5 caller: 4 endpoint + selfTest).
-- Gunakan GitNexus GLOBAL via `shared_core.run_gitnexus` (list args, aman untuk nama repo ber-spasi). Jangan pakai `.gitnexus/run.cjs` lokal.
+- `PYTHONPATH="<akar monorepo>" python3 -c "from shared_core.core_setup import run_gitnexus; run_gitnexus('impact', '<namaSimbol>', '-d', 'upstream', '-r', '0. HR DASHBAORD', repo_root='.')"` (atau MCP `impact`); laporkan blast radius. Contoh: `nsBuildRecords_` = HIGH (5 pemanggil).
+- Indeks membaca salinan `graphify-input/active/*.js`: sinkronkan dulu (`cp "ACTIVE/ns domain.gs" "graphify-input/active/ns domain.js"`, idem `ns record`), lalu `run_gitnexus('analyze','--index-only',repo_root='.',check=False)`. `sync-graphify.ps1` usang.
+- GitNexus: utamakan MCP global (`impact`, `detect_changes`). Cadangan CLI setara: `shared_core.run_gitnexus` (contoh di atas) atau `node .gitnexus/run.cjs <perintah>` (dipakai blok GitNexus otomatis di bawah). Jangan membuat instalasi GitNexus baru di folder ini.
 
-## Setelah mengubah `ACTIVE/` (kode kerja aktif) atau `documentation/`
-- `node tools/verify-v2.cjs` (atau `npm test`) — **WAJIB hijau**. Ini pengujian utama yang meng-cover `ACTIVE/` (58 cek: deteksi email sesi, tanpa filter modul, login/throttle/tanpa kebocoran password, gerbang admin, jalur scheduler, gagal-baca vs tidak-terdaftar, integritas cache, 4 endpoint, `doGet`).
-- `tools/harness.js` dan `tools/check_html.js` disiapkan untuk arsip monolit Sep 2026 (3 file) — bukan tolok ukur kode `ACTIVE/` saat ini.
-- `sync-graphify.ps1` juga masih berbasis skrip lama (`ACTIVE/*.gs` + `harness.js`/`check_html.js`) sehingga indeks GitNexus/Graphify bisa tertinggal; verifikasi kode langsung saat analisis.
-- Refresh fixture dari xlsx: `python tools/dump_sheet.py` (path relatif ke repo, 35 kolom A:AI).
+## Setelah mengubah `ACTIVE/` atau `documentation/`
+- `node tools/verify-v2.cjs` (atau `npm test`): **WAJIB hijau** (83 cek).
+- Fixture dari xlsx: `python3 tools/dump_sheet.py` (lebar dihitung dari header). Baca sheet live baca-saja: `python3 tools/fetch_sheet.py` (`--summary`; `--out` hanya di luar repo).
+- Dokumentasi: perbarui `documentation/ns_record_architecture.md` bila arsitektur/kontrak berubah; salin ke `graphify-input/documentation/`.
 
 ## Sebelum commit
-- `python -c "from shared_core.core_setup import run_gitnexus; run_gitnexus('detect-changes', '-r', '0. HR DASHBAORD', repo_root='.')"` — verifikasi hanya simbol yang diharapkan yang berubah. Compare ke baseline: `--scope compare -b main`.
-- `git status` — pastikan tidak ada file PII (`REF/`, `tools/sheet_values.json`) ter-stage; keduanya di-gitignore permanen.
+- GitNexus `detect_changes` (berkas harus staged agar terlihat); `git status`; pastikan tidak ada PII ter-stage.
 
 ## Catatan
-- Blok di antara marker `gitnexus:start/end` di file ini ditulis ulang otomatis oleh `analyze` — jangan edit di dalamnya; tambahan project taruh di luar marker.
-- `graphify-out/cache/` dan `node_modules/` lokal project tidak di-commit (regenerable). `.gitnexus/` & GitNexus CLI kini GLOBAL di root workspace.
-- **DECISION-002 (12 Nov 2026) & Konsolidasi (7 Des 2026): `ACTIVE/` (eks-`ACTIVE-v2/`) adalah KODE KERJA AKTIF.** Development modul HR dilanjutkan **di sini**; **DT SUMMARY diparkir** — jangan mengembangkan modul HR di sana. Folder `ACTIVE-v2/` sudah digabung ke `ACTIVE/` dan dihapus pada 7 Des 2026; arsip monolit Sep 2026 tersimpan di riwayat git & `LIVE-NS-RECORD-HEAD-2026-11-23/`. **Per 7 Des 2026 kode ini sudah dipush ke `@HEAD` dan di-deploy ke `@31 "NS RECORD 2.0"`** project NS RECORD (scriptId `1kBpAPeF5EJAi--ERnez3eTwTrCu0fykMtkiSSn_6gr_6rikaBAI1UUQ_`; deployment ID yang dipakai pengguna tetap sama, versi lamanya `30 "NS RECORD 1.77"` tersimpan untuk rollback; salinan live pra-push ada di `LIVE-NS-RECORD-HEAD-2026-11-23/`); diuji di browser 7 Des 2026: login otomatis profil Chrome berhasil dan dashboard Headcount termuat; sumber data HR dibaca dari Script Property `NSRECORD_SPREADSHEET_ID` (bukan ID fallback di kode); fungsi admin masih ditolak untuk semua akun sampai `NS_ADMIN_EMAILS`/`NS_ADMIN_NIKS` diisi. Bila kelak portal dihidupkan lagi, prosedur porting balik ada di `ACTIVE/PORTING-BALIK.md`.
-- **Jangan menaruh data produksi/PII di repo ini.** `REF/` dan `tools/sheet_values.json` tetap di-ignore.
-- **`ACTIVE/` = modul HR hasil extract balik dari portal** (paritas rilis 8 Nov 2026, diverifikasi: frontend md5 identik, 68 fungsi backend sama). Sejak DECISION-002 file ini **boleh dikembangkan langsung** — tidak ada lagi salinan ulang dari portal. `TrialFrontendHr.html` masih salinan verbatim (hanya fungsi mati `pillClass` dihapus); kalau kamu mengubahnya, catat di README bahwa paritas portal sudah dilepas. `ns domain.gs` memuat **4 patch keamanan permanen** (didaftar di header file; cek `grep -c "PATCH P[0-9]" "ns domain.gs"` → 3) yang **tidak boleh hilang**.
-- **Auth `ACTIVE/` (DECISION-003, 23 Nov 2026)**: manifest `executeAs: USER_DEPLOYING` + `access: DOMAIN`. Login utama = deteksi otomatis profil Chrome (`getSessionUserInfo`: email sesi -> kolom Email sheet KARYAWAN, seperti DT SUMMARY); cadangan = form NIK/password (`userLogin`). **Tanpa filter modul**; satu-satunya gerbang data = profil Google domain, jadi NIK/password hanya identitas tampilan dan akun domain mana pun bisa memanggil endpoint langsung (diterima pemilik). Spreadsheet dibaca akun deploy, pengguna tidak perlu akses sheet. Dokumen: `ACTIVE/DECISION-003.md`, `documentation/ns_record_architecture.md` bagian 2, 2A, 2B, 7.
-- **Fungsi admin `ACTIVE/` fail-closed**: butuh Script Property `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`. Scheduler harian berjalan tanpa user aktif dan hanya menerima NIK di `NS_DASHBOARD_REFRESH_NIK`.
+- Blok di antara marker `gitnexus:start/end` ditulis ulang otomatis oleh `analyze`: jangan edit di dalamnya.
+- `graphify-out/cache/`, `node_modules/` tidak di-commit. Dependensi lokal di luar folder sinkron (`ensure-deps.cjs`).
+- Arsip (hanya rujukan, bukan kode kerja): `LIVE-NS-RECORD-HEAD-2026-11-23/` (salinan live v30), `SNAPSHOT-PORTAL-2026-11-23/`.
 <!-- project-workflow:end -->
 
-
-
-<!-- SHARED AI TOOLS: monorepo root -->
-## Shared AI Tools (Context7, Superpowers & Anthropic Skills — Global PC / Root)
-- **Context7** - docs real-time (CLI `ctx7` v0.10.0 untuk semua agent; MCP `context7-mcp` aktif di Claude Code & Antigravity `~/.gemini/antigravity/mcp_config.json`). Guide: `CONTEXT7_GUIDE.md` (root).
-- **Superpowers** - plugin skill agent (spec -> plan -> TDD -> subagent -> review). Aktif di level global untuk Claude Code (`superpowers@claude-plugins-official`), Codex, dan Antigravity (symlink di `~/.gemini/config/skills/`).
-- **Anthropic Skills** - skill resmi Anthropic (`docx`/`pdf`/`pptx`/`xlsx`, `google-workspace`, `chrome-browser`, dll.) di Claude Code (`~/.claude/skills/synced/`).
-- Monorepo context: `<root>/AGENTS.md` + `<root>/AI_INSTRUCTIONS.md`.

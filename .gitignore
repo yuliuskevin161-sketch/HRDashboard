@@ -26,3 +26,6 @@ desktop.ini
 # Credential OAuth (jangan pernah di-commit)
 client_secret*
 .clasprc.json
+
+# Dokumen lokal berisi ID/tautan data produksi internal (tidak boleh masuk repo publik)
+*.local.md

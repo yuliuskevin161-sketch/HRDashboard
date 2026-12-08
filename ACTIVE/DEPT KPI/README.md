@@ -6,3 +6,4 @@ Modul Departemen KPI. Satu folder = satu project Apps Script (aturan di CLAUDE.m
 - scriptId: `1q0qr3mPaSblSPkorQP9jOltBs59tPWBGdc3ANxCMyfF12uiHYdByxyKp`
 - Workspace clasp (di luar folder sinkron): `~/.local/share/dept-kpi-clasp`
 - Akun clasp: profil `kevin`
+- Sumber data Output untuk PEOPLE AND HEADCOUNT: lihat `SUMBER_DATA_OUTPUT.local.md` di folder ini (dokumen lokal, di-gitignore, tidak ada di repo).

@@ -1,16 +1,8 @@
 # HR DASHBOARD - Runtime Dependency Mapping
 
-Status: diverifikasi terhadap kode `ACTIVE/` (eks-`ACTIVE-v2/`, dikonsolidasikan 7 Des 2026; peta fungsi & kontrak diperiksa 23 Nov 2026, menggantikan peta 4 Sep 2026). Pemetaan fungsi per baris dan kontrak input/output lengkap ada di `ns_record_architecture.md` bagian 2A dan 2B; dokumen ini hanya memuat kontrak runtime yang harus dijaga.
+Baseline: 7 Des 2026 (versi 31 "NS RECORD 2.0"). Dokumen ini memuat kontrak runtime yang harus dijaga; arsitektur, sumber data, akses, dan deploy ada di `ns_record_architecture.md`.
 
-Peta ini operasional, bukan salinan seluruh graf statis. Indeks mesin (`graphify-out/`, GitNexus) masih berbasis arsip monolit Sep 2026: jangan memakainya untuk impact analysis modul aktif; baca kode `ACTIVE/` langsung dan jalankan `node tools/verify-v2.cjs`.
-
-## 1. Bukti dan lapisan graf
-
-| Lapisan | Bukti saat ini | Cakupan |
-|---|---|---|
-| Peta runtime ini | Dibangkitkan dari kode aktif (eks-`ACTIVE-v2/`, kini di `ACTIVE/`) dengan skrip (daftar fungsi, pemanggil, sheet, properti); nama fungsi dan nomor baris di dokumen arsitektur dicocokkan ulang ke kode | `ns record.gs`, `ns domain.gs`, `index.html`, `TrialFrontendHr.html` |
-| Uji perilaku | `tools/verify-v2.cjs`, 58 cek pada mock GAS | auth, gerbang, 4 endpoint, cache, scheduler |
-| GitNexus / Graphify / neural | Terakhir dibangun dari arsip Sep 2026; belum diperbarui ke struktur `ACTIVE/` saat ini | arsip saja, tidak akurat untuk kode aktif |
+Peta ini operasional, bukan salinan graf statis. Untuk lokasi fungsi pakai `grep -n "function nama" ACTIVE/*.gs`; indeks GitNexus membaca salinan `graphify-input/active/*.js` (sinkronkan sebelum analisis, lihat arsitektur bagian 7).
 
 ## 2. Runtime node map
 
@@ -44,7 +36,7 @@ Dependensi yang tidak boleh putus: `ns domain.gs` memanggil `requireModuleAccess
 
 | Source | Owned data | Read by | Contract that must remain stable |
 |---|---|---|---|
-| MASTER KARYAWAN | Employee profile, status, Join Date, Effective Exit Date, Cost Center | nsBuildRecords_ | Header aliases resolve the fields; Cost Center is the actual Manning join key |
+| MASTER KARYAWAN | Employee profile, status, Join Date, Effective Exit Date, Cost Center | nsBuildRecords_ | Header dicari per nama (alias), bukan posisi kolom; Cost Center adalah join key Manning |
 | MANNING DISTRIBUTION | Monthly plan by Type and Cost Center | nsBuildManningRecords_ | Type, Periode, Cost Center, Head count, Nama Cost Center |
 | KARYAWAN in the separate auth workbook | NIK, email, password; kolom modul (tidak lagi dipakai gerbang) | `getSessionUserInfo` (kolom Email), `userLogin` (NIK, Password), `resolveIdentity_` (admin/scheduler) | Header `NIK`, `Nama`, `Password`, `Email` dicari per nama; kolom NS Headcount/Contract/Recruitment/Manning hanya informasi |
 | _NS_DASHBOARD_CACHE | Daily prepared UI payload chunks | Four endpoints | Internal and hidden; never edit manually |
@@ -99,15 +91,12 @@ barChart, lineChart, and Manning-specific chart helpers visualise the endpoint
 payload only. They do not calculate HR measures and must never become an
 alternate source of truth.
 
-## 6. Alat bantu dan urutan perubahan
+## 6. Urutan perubahan
 
-Indeks mesin tidak memuat struktur `ACTIVE/` saat ini (lihat bagian 1). Untuk perubahan kode `ACTIVE/`:
-
-1. Cari lokasi fungsi di `ns_record_architecture.md` bagian 2A (nomor baris dibangkitkan dari kode; segarkan bila baris bergeser) dan baca hanya rentang itu.
-2. Telusuri pemanggil dengan pencarian teks langsung pada `ACTIVE/` (tidak ada impact otomatis yang akurat untuk `ns domain.gs`); cek tabel 2A kolom "Dipanggil oleh".
-3. Ubah kode, lalu jalankan `node tools/verify-v2.cjs` (wajib hijau).
-4. Perbarui dokumen ini dan `ns_record_architecture.md` bila kepemilikan data, endpoint, atau kontrak sheet berubah.
-5. Deploy lewat `clasp` ke `@HEAD`, uji di browser, baru buat versi (lihat arsitektur bagian 6).
+1. Cari fungsi dengan `grep`; telusuri pemanggil dengan pencarian teks pada `ACTIVE/` dan GitNexus `impact` (salinan `graphify-input/active/` harus disinkronkan dulu).
+2. Ubah kode, lalu `node tools/verify-v2.cjs` (wajib hijau, 83 cek).
+3. Perbarui dokumen bila kepemilikan data, endpoint, atau kontrak sheet berubah.
+4. Deploy lewat `clasp` ke `@HEAD`, uji di browser, baru buat versi (arsitektur bagian 6).
 
 ## 7. Resume point
 

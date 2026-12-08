@@ -16,6 +16,6 @@
 - Gerbang admin P1-P4 tidak berubah (allowlist `NS_ADMIN_NIKS`/`NS_ADMIN_EMAILS`).
 
 ## Penerapan
-- Project NS RECORD (scriptId di memori/`LIVE-NS-RECORD-HEAD-2026-11-23/README.md`), push ke **@HEAD** 23 Nov 2026 12:10. Deployment `@30 "NS RECORD 1.77"` yang dipakai pengguna TIDAK diubah; versi baru belum dibuat.
-- Salinan live sebelum push: `../LIVE-NS-RECORD-HEAD-2026-11-23/` (untuk rollback: push isi `backend/` kembali).
-- Tes: `node tools/verify-v2.cjs` = 58 lulus. Belum diuji di browser/deployment.
+- Berlaku di produksi sejak 7 Des 2026: versi 31 "NS RECORD 2.0" (scriptId di `README-DEPLOY.md`); teruji di browser (login profil Chrome dan dashboard Headcount).
+- Rollback: versi 30 "NS RECORD 1.77"; kode di `../LIVE-NS-RECORD-HEAD-2026-11-23/backend/`.
+- Tes: `node tools/verify-v2.cjs` (83 cek).

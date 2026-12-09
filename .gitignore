@@ -29,3 +29,7 @@ client_secret*
 
 # Dokumen lokal berisi ID/tautan data produksi internal (tidak boleh masuk repo publik)
 *.local.md
+
+# Cache Python (dibuat saat fetch_sheet diimpor)
+__pycache__/
+*.pyc

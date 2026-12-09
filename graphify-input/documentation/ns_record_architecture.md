@@ -119,9 +119,14 @@ Fungsi admin (`nsSelfCheck`, `nsClearAuthCache`, `nsRecordSelfTest`, `nsInstallD
 ## 9. Rencana dan belum dikerjakan
 
 1. **Pecah tiga modul**: HR Department KPI, HR Operation, Employee Administration (kolom `HR DEPT KPI`/`HR OPS`/`HR ADM` sudah ada di KARYAWAN, belum dipakai). Pemetaan sementara sumber `REF/` (belum dikonfirmasi pemilik): KPI/Scorecard -> HR Department KPI; MPP 2027, FPTK, form SP, Manning Distribution -> HR Operation; MASTER KARYAWAN/EMPLOYEE DATA -> Employee Administration. Berkas KPI/Training milik sisi staf PT DAM (NIP 128xxx) tidak bisa di-join ke master NS (NIK 328xxx).
+   - **Daftar metrik per modul (hasil bacaan diagram desain oleh pemilik, 9 Des 2026; belum dikonfirmasi pemilik, tanda tanya ditandai):**
+     - **Dept KPI**: HC (Headcount): MPP (Std vs Actual) dari HRD; Presensi (tertulis "Presencecy"): dari OPR, bulanan; OT (Overtime): panah mengarah ke OPR juga; MP/mioPcs (manpower per juta pcs): dari Output (impor). Penyebut = Actual output, level plant, area produksi, dan per mesin.
+     - **HR Operation**: Demographic, Contract Watch List, Attrition rate: dari HRD; Training: dari Training (OPR); Recruitment: dilingkari silang di diagram (kemungkinan tidak dipakai atau ditunda; perlu konfirmasi).
+     - **Employee Administration**: HC Request (Staff / Non-staff), Disciplinary.
+     - **Compensation (bagian keempat di diagram, bertentangan dengan "tiga modul"; perlu keputusan: modul sendiri atau bagian EMA)**: proses gaji OS (outsourcing), rekap gaji, summary gaji.
+     - Aliran data antarmodul (mis. Presensi/OT/Training dari OPR ke Dept KPI) lewat sheet, bukan menyalin kode antar-modul (aturan folder kode di CLAUDE.md).
 2. Isi `NS_ADMIN_EMAILS`/`NS_ADMIN_NIKS`; catat `NSRECORD_SPREADSHEET_ID` asli di dokumen ini.
 3. Rencana Manning periode berjalan; sumber `Cost Center` yang benar.
 4. Panel Turnover/alasan keluar khusus, drill-down profil per orang, tren Manning per cost center.
 5. Tampilkan `warnings` kualitas data di UI; pencarian merender ulang tiap ketikan; belum ada deep link tab awal.
 6. Password plaintext (keputusan lintas aplikasi).
-7. Dorong commit lokal ke GitHub (`origin/main`) setelah persetujuan pemilik.
